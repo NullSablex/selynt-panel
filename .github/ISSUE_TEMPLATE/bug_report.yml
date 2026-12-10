@@ -89,3 +89,16 @@ body:
       render: shell
     validations:
       required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      description: Parte do projeto a que se refere.
+      options:
+        - "Painel do usuário"
+        - "Painel do administrador"
+        - "Instalação ou atualização"
+        - "Não sei / geral"
+    validations:
+      required: false
