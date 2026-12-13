@@ -1,6 +1,6 @@
 // Seletor de idioma: o modal que o botão do cabeçalho abre.
 
-import { t, locale } from './i18n.min.js';
+import { t } from './i18n.min.js';
 import { getRoot } from './dom.min.js';
 
 // ── Language picker modal ──────────────────────────────────────────────────
@@ -29,28 +29,50 @@ export function langModal(opts) {
   const endpoint = opts.endpoint || 'locale.raw';
   const getAction = opts.getAction || 'get';
   const saveAction = opts.saveAction || 'save';
+  // The value this modal edits: `pref` (the account's own choice) or `global`
+  // (the server default). The highlighted item is exactly that value — never
+  // the language the page happens to be shown in, which is what made an unset
+  // default look like the viewer's own language.
+  const field = opts.field || 'pref';
   const btn = opts.button || document.getElementById('sly-lang-btn');
   if (!btn) return;
 
   const url = apiBase.replace(/\/$/, '') + '/' + endpoint;
 
+  function item(code, name, variant, active) {
+    return (
+      '<button type="button" class="lang-item' + (active ? ' active' : '') + '" data-code="' + escAttr(code) + '">' +
+        '<i class="fa-solid fa-globe lang-flag-icon"></i>' +
+        '<span class="lang-text">' +
+          '<span class="lang-name">' + escAttr(name) + '</span>' +
+          (variant ? '<span class="lang-variant">' + escAttr(variant) + '</span>' : '') +
+        '</span>' +
+        (active ? '<i class="fa-solid fa-check lang-check"></i>' : '') +
+      '</button>'
+    );
+  }
+
+  // The "not set" choice, first in the list. Saving it sends an empty code,
+  // which both endpoints treat as clearing the setting — the only way back to
+  // following the default once a language has been picked.
+  function unsetItem(data, current) {
+    if (field === 'global') {
+      const parts = splitLangName(t('locale.global_unset'));
+      return item('', parts.name, parts.variant, current === '');
+    }
+    const options = data.options || [];
+    const inherited = options.find(function (o) { return o.code === data.global; });
+    const variant = inherited ? inherited.name : splitLangName(t('locale.global_unset')).variant;
+    return item('', t('locale.pref_unset'), variant, current === '');
+  }
+
   function buildModal(data) {
-    const active = (data.pref || data.global || data.active || locale());
+    const current = String(data[field] || '');
     const backdrop = document.createElement('div');
     backdrop.className = 'lang-modal-backdrop';
-    const items = (data.options || []).map(function (o) {
+    const items = unsetItem(data, current) + (data.options || []).map(function (o) {
       const parts = splitLangName(o.name);
-      const isActive = o.code === active ? ' active' : '';
-      return (
-        '<button type="button" class="lang-item' + isActive + '" data-code="' + escAttr(o.code) + '">' +
-          '<i class="fa-solid fa-globe lang-flag-icon"></i>' +
-          '<span class="lang-text">' +
-            '<span class="lang-name">' + escAttr(parts.name) + '</span>' +
-            (parts.variant ? '<span class="lang-variant">' + escAttr(parts.variant) + '</span>' : '') +
-          '</span>' +
-          (isActive ? '<i class="fa-solid fa-check lang-check"></i>' : '') +
-        '</button>'
-      );
+      return item(o.code, parts.name, parts.variant, o.code === current);
     }).join('');
     backdrop.innerHTML =
       '<div class="lang-modal" role="dialog" aria-modal="true">' +
