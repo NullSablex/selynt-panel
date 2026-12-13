@@ -2088,6 +2088,28 @@ table.apps-table {
     margin-left: 12px;
 }
 
+/* Arguments: one per line, left-aligned and monospaced so spaces inside an
+   argument stay visible. Same width as the entry field, growing vertically. */
+.selynt-panel #args-input {
+    width: 24ch;
+    max-width: 100%;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 500;
+    text-align: left;
+    resize: vertical;
+    white-space: pre;
+    overflow-x: auto;
+}
+
+.selynt-panel .stat-row:has(#args-input) .stat-value {
+    min-width: 0;
+    margin-left: 12px;
+}
+
+.selynt-panel .nv-control:has(#args-input) {
+    align-items: flex-start;
+}
+
 .selynt-panel .nv-control:has(#entry-input) {
     display: inline-flex;
     justify-content: flex-end;

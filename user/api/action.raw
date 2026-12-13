@@ -11,7 +11,7 @@ $action = trim((string)($input['action'] ?? ''));
 if ($name === '' || $action === '') {
     selynt_json(['ok' => false, 'error' => 'missing_fields', 'message' => selynt_t('errors.missing_fields')]); exit(0);
 }
-if (!in_array($action, ['start','stop','restart','remove','set-node-version','set-memory-max','set-entry'], true)) {
+if (!in_array($action, ['start','stop','restart','remove','set-node-version','set-memory-max','set-entry','set-args'], true)) {
     selynt_json(['ok' => false, 'error' => 'invalid_action', 'message' => selynt_t('errors.invalid_action')]); exit(0);
 }
 $args = [$action, $name];
@@ -31,6 +31,22 @@ if ($action === 'set-entry') {
     }
     $args[] = '--entry';
     $args[] = $entry;
+}
+if ($action === 'set-args') {
+    // A JSON list of strings, one per argument. The core validates again and
+    // is the authority; refusing here only keeps a malformed request from
+    // reaching it. Each value goes through escapeshellarg in selynt_run.
+    $list = json_decode((string)($input['args'] ?? '[]'), true);
+    if (!is_array($list) || !array_is_list($list) || count($list) > 64) {
+        selynt_json(['ok' => false, 'error' => 'invalid_args', 'message' => selynt_t('app.args.err_invalid')]); exit(0);
+    }
+    foreach ($list as $a) {
+        if (!is_string($a) || strlen($a) > 1024 || strpbrk($a, "\r\n\0") !== false) {
+            selynt_json(['ok' => false, 'error' => 'invalid_args', 'message' => selynt_t('app.args.err_invalid')]); exit(0);
+        }
+        $args[] = '--arg';
+        $args[] = $a;
+    }
 }
 if ($action === 'set-memory-max') {
     // 0 restaura o modo automático; o binário rejeita valores muito baixos.
