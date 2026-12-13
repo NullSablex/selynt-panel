@@ -4,6 +4,7 @@
   "locale.global": "Default language",
   "locale.global_hint": "Used when a user hasn't picked their own language.",
   "locale.global_unset": "Default (English)",
+  "locale.pref_unset": "Server default",
   "locale.modal_title": "Choose language",
   "locale.modal_subtitle": "The panel reloads to apply your selection.",
   "common.loading": "Loading...",

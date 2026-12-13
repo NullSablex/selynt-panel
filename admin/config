@@ -154,15 +154,16 @@ $locale_global  = selynt_i18n_global();
 <!-- Global language picker (admin), available regardless of the binary. -->
 <script type="module">
 import { langModal } from '<?= $pluginBase ?>/images/assets/js/lang.min.js?v=<?= $v ?>';
-// Dois seletores com alvos distintos, e é importante não confundi-los:
-//  - o do cabeçalho muda apenas o idioma desta conta;
-//  - o do card define o padrão do servidor, herdado por quem não escolheu.
+// Two pickers with different targets, and they must not be confused:
+//  - the header one changes only this account's language;
+//  - the card one sets the server default, inherited by whoever hasn't chosen.
 langModal({ apiBase: '<?= $pluginBase ?>/api', endpoint: 'locale.raw' });
 langModal({
   apiBase: '<?= $pluginBase ?>/api',
   endpoint: 'config.raw',
   getAction: 'get_locale',
   saveAction: 'save_locale',
+  field: 'global',
   button: document.getElementById('sly-global-lang-btn'),
 });
 </script>

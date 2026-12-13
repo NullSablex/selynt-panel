@@ -4,6 +4,7 @@
   "locale.global": "Idioma padrão",
   "locale.global_hint": "Usado quando o usuário não escolheu um idioma próprio.",
   "locale.global_unset": "Padrão (Inglês)",
+  "locale.pref_unset": "Padrão do servidor",
   "locale.modal_title": "Escolher idioma",
   "locale.modal_subtitle": "O painel recarrega para aplicar sua escolha.",
   "common.loading": "Carregando...",
