@@ -75,6 +75,7 @@ async function loadStatus(){
     ['fa-solid fa-globe',t('app.field.host'),esc(a.host)],
     ['fa-solid fa-folder',t('app.field.cwd'),esc(a.cwd)],
     ['fa-solid fa-file-code',t('app.field.entry'),entryControl(a.entry||'')],
+    ['fa-solid fa-terminal',t('app.field.args'),argsControl(a.args||[])],
   ];
   if(a.type==='node'){
     const nv=nodeVersions.find(v=>v.path===a.node_version);
@@ -338,6 +339,56 @@ async function changeEntry(){
   loadStatus();
 }
 window.changeEntry=changeEntry;
+
+// Arguments after the entry file, one per line. Each line is one argument
+// as-is (spaces included): the core runs it without a shell, so there is
+// nothing to quote. Line breaks cannot be part of an argument, which is why
+// one-per-line is lossless here.
+function argsControl(list){
+  const cur=JSON.stringify(list);
+  const rows=Math.min(Math.max(list.length,1)+1,6);
+  return `<span class="nv-control" id="args-control" data-current="${esc(cur)}">`+
+    `<textarea id="args-input" class="inline-input" rows="${rows}" spellcheck="false" `+
+    `autocapitalize="off" placeholder="${esc(t('app.args.placeholder'))}" `+
+    `title="${esc(t('app.args.hint'))}" oninput="markArgsDirty()">${esc(list.join('\n'))}</textarea>`+
+    `<button class="btn-xs btn-soft" onclick="changeArgs()" title="${esc(t('app.entry.apply'))}">`+
+    `<i class="fa-solid fa-check"></i></button></span>`;
+}
+
+// Blank lines are dropped; everything else is kept byte for byte, so a
+// trailing space the user typed is still part of the argument.
+function argsFromInput(){
+  const el=document.getElementById('args-input');
+  if(!el)return null;
+  return el.value.split('\n').map(l=>l.replace(/\r$/,'')).filter(l=>l.trim()!=='');
+}
+
+function markArgsDirty(){
+  const box=document.getElementById('args-control'),list=argsFromInput();
+  if(!box||!list)return;
+  box.classList.toggle('is-dirty',JSON.stringify(list)!==box.getAttribute('data-current'));
+}
+window.markArgsDirty=markArgsDirty;
+
+// Applies on the next start, like the entry file: the running process keeps
+// the arguments it was launched with.
+async function changeArgs(){
+  const list=argsFromInput(),box=document.getElementById('args-control');
+  if(!list||!box||JSON.stringify(list)===box.getAttribute('data-current'))return;
+
+  const p=new URLSearchParams({name:NAME,action:'set-args',args:JSON.stringify(list)});
+  const r=await fetch(`${API}/action.raw?${p}`,{method:'POST'})
+    .then(x=>x.json()).catch(()=>null);
+
+  if(!r||!r.ok){
+    toast('error',r&&r.error==='invalid_args'?t('app.args.err_invalid'):((r&&r.message)||t('errors.network')));
+    return;
+  }
+  box.classList.remove('is-dirty');
+  toast('success',r.restart_required?t('app.entry.saved_restart'):t('app.args.saved'));
+  loadStatus();
+}
+window.changeArgs=changeArgs;
 
 // Enables the confirm button once the picked version differs from the one in
 // use, so the row reads as settled until there is something to apply.
