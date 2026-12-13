@@ -10,6 +10,7 @@ import { esc, failureOf, fmtMB, statusBadge, typeLabel, tsUnsupported, uptime } 
 const { name: NAME, apiBase: API } = window.__SELYNT_APP ?? {};
 
 let activeTab='out',nodeVersions=[],appRunning=false;
+let appAtual=null;   // last app record from apps.raw, read by the run dialog
 // Estado das dependências, módulos nativos e preset npm, vindos do `scripts`.
 // Alimentam a linha "Dependências" e o aviso de recompilação na troca de versão.
 let infoDeps=null;
@@ -52,6 +53,7 @@ async function loadStatus(){
   const a=(r.apps||[]).find(a=>a.name===NAME);if(!a)return;
   const run=a.status==='RUNNING';
   appRunning=run;
+  appAtual=a;
 
   const ic=iconFor(a.type);
   document.getElementById('app-icon').innerHTML=`<i class="${ic.icon}${ic.cls?' '+ic.cls:''}"></i>`;
@@ -75,7 +77,6 @@ async function loadStatus(){
     ['fa-solid fa-globe',t('app.field.host'),esc(a.host)],
     ['fa-solid fa-folder',t('app.field.cwd'),esc(a.cwd)],
     ['fa-solid fa-file-code',t('app.field.entry'),entryControl(a.entry||'')],
-    ['fa-solid fa-terminal',t('app.field.args'),argsControl(a.args||[])],
   ];
   if(a.type==='node'){
     const nv=nodeVersions.find(v=>v.path===a.node_version);
@@ -152,9 +153,7 @@ async function loadStatus(){
   } else {
     btns+=`<button class="btn-xs btn-soft" onclick="act('start')"><i class="fa-solid fa-play"></i> ${esc(t('apps.action.start'))}</button>`;
   }
-  if(a.type==='node'){
-    btns+=`<button class="btn-xs btn-soft" onclick="openScripts()"><i class="fa-solid fa-terminal"></i> ${esc(t('app.scripts.action'))}</button>`;
-  }
+  btns+=`<button class="btn-xs btn-soft" onclick="openScripts()"><i class="fa-solid fa-terminal"></i> ${esc(t('app.run.action'))}</button>`;
   btns+=`<button class="btn-xs btn-danger" onclick="doRemove()"><i class="fa-solid fa-trash"></i> ${esc(t('apps.action.remove'))}</button>`;
   document.getElementById('app-actions').innerHTML=btns;
 }
@@ -343,16 +342,18 @@ window.changeEntry=changeEntry;
 // Arguments after the entry file, one per line. Each line is one argument
 // as-is (spaces included): the core runs it without a shell, so there is
 // nothing to quote. Line breaks cannot be part of an argument, which is why
-// one-per-line is lossless here.
-function argsControl(list){
+// one-per-line is lossless here. Shown in the run dialog, for every app type.
+function argsSection(list){
   const cur=JSON.stringify(list);
-  const rows=Math.min(Math.max(list.length,1)+1,6);
-  return `<span class="nv-control" id="args-control" data-current="${esc(cur)}">`+
+  const rows=Math.min(Math.max(list.length,1)+1,8);
+  return `<div class="form-field args-field" id="args-control" data-current="${esc(cur)}">`+
+    `<label class="form-label" for="args-input">${esc(t('app.field.args'))}</label>`+
     `<textarea id="args-input" class="inline-input" rows="${rows}" spellcheck="false" `+
     `autocapitalize="off" placeholder="${esc(t('app.args.placeholder'))}" `+
-    `title="${esc(t('app.args.hint'))}" oninput="markArgsDirty()">${esc(list.join('\n'))}</textarea>`+
-    `<button class="btn-xs btn-soft" onclick="changeArgs()" title="${esc(t('app.entry.apply'))}">`+
-    `<i class="fa-solid fa-check"></i></button></span>`;
+    `oninput="markArgsDirty()">${esc(list.join('\n'))}</textarea>`+
+    `<div class="args-foot"><span class="args-hint">${esc(t('app.args.hint'))}</span>`+
+    `<button type="button" class="btn-xs btn-primary" onclick="changeArgs()" disabled>`+
+    `<i class="fa-solid fa-check"></i> ${esc(t('common.save'))}</button></div></div>`;
 }
 
 // Blank lines are dropped; everything else is kept byte for byte, so a
@@ -366,7 +367,10 @@ function argsFromInput(){
 function markArgsDirty(){
   const box=document.getElementById('args-control'),list=argsFromInput();
   if(!box||!list)return;
-  box.classList.toggle('is-dirty',JSON.stringify(list)!==box.getAttribute('data-current'));
+  const dirty=JSON.stringify(list)!==box.getAttribute('data-current');
+  box.classList.toggle('is-dirty',dirty);
+  const btn=box.querySelector('button');
+  if(btn)btn.disabled=!dirty;
 }
 window.markArgsDirty=markArgsDirty;
 
@@ -384,7 +388,8 @@ async function changeArgs(){
     toast('error',r&&r.error==='invalid_args'?t('app.args.err_invalid'):((r&&r.message)||t('errors.network')));
     return;
   }
-  box.classList.remove('is-dirty');
+  box.setAttribute('data-current',JSON.stringify(list));
+  markArgsDirty();
   toast('success',r.restart_required?t('app.entry.saved_restart'):t('app.args.saved'));
   loadStatus();
 }
@@ -680,6 +685,10 @@ async function executar(command, script, args) {
       not_node: 'app.scripts.not_node',
       invalid_script: 'app.job.err_script',
       invalid_arguments: 'app.job.err_args',
+      not_binary: 'app.bin.not_binary',
+      unknown_command: 'app.bin.unknown',
+      invalid_manifest: 'app.bin.invalid_manifest',
+      missing_arguments: 'app.bin.missing_args',
       sandbox_unavailable: 'app.job.err_sandbox',
       command_disabled: 'app.job.err_disabled',
     }[r && r.error];
@@ -766,13 +775,24 @@ async function openScripts() {
   dialogoJob = null;
   pintarPainel();
 
+  if (!appAtual) await loadStatus();
   const r = await fetch(`${API}/scripts.raw?name=${encodeURIComponent(NAME)}`)
     .then(x => x.json()).catch(() => null);
 
   const motivo = { no_package: 'app.scripts.no_package',
                    invalid_package: 'app.scripts.invalid_package' }[r && r.reason];
 
-  let corpo = '';
+  let corpo = argsSection((appAtual && appAtual.args) || []);
+
+  // Each runtime adds its own group below the arguments: npm for Node, the
+  // binary's own commands otherwise. Never mixed in one list.
+  if (!appAtual || appAtual.type !== 'node') {
+    corpo += binarySection(r);
+    slyAlert({ title: t('app.run.title'), html: corpo, okText: t('common.close') });
+    return;
+  }
+
+  corpo += '<h4 class="run-section">' + esc(t('app.scripts.title')) + '</h4>';
 
   // Só o que o servidor libera. Binário anterior ao preset não devolve a
   // política: vale o que ele sempre permitiu.
@@ -812,7 +832,7 @@ async function openScripts() {
 
   if (!liberados.includes('run')) {
     corpo += '<p class="cfg-desc">' + esc(t('app.scripts.run_disabled')) + '</p>';
-    slyAlert({ title: t('app.scripts.title'), html: corpo, okText: t('common.close') });
+    slyAlert({ title: t('app.run.title'), html: corpo, okText: t('common.close') });
     return;
   }
 
@@ -832,7 +852,7 @@ async function openScripts() {
       '</button></span></div>').join('') + '</div>';
   }
 
-  slyAlert({ title: t('app.scripts.title'), html: corpo, okText: t('common.close') });
+  slyAlert({ title: t('app.run.title'), html: corpo, okText: t('common.close') });
 }
 window.openScripts = openScripts;
 
@@ -841,6 +861,48 @@ function argsAtuais() {
   return el ? el.value.trim() : '';
 }
 window.rodarNpm = (qual) => executar(qual, '', '');
+
+// Binary group: commands declared in selynt.json, plus free arguments, one per
+// line. Both run the app's own entry file as a job, never another program.
+function binarySection(r) {
+  let h = '<h4 class="run-section">' + esc(t('app.bin.title')) + '</h4>';
+  if (!r || !r.ok) return h + '<p class="cfg-desc">' + esc((r && r.message) || t('errors.network')) + '</p>';
+  if (!(r.binary_policy && r.binary_policy.enabled)) {
+    return h + '<p class="cfg-desc">' + esc(t('app.bin.disabled')) + '</p>';
+  }
+  if (r.reason === 'invalid_manifest') {
+    h += '<div class="deps-box deps-atencao"><span class="deps-info">' +
+      '<i class="fa-solid fa-triangle-exclamation"></i><span>' +
+      esc(t('app.bin.invalid_manifest')) + ' ' + esc(r.detail || '') + '</span></span></div>';
+  } else if (!r.commands || !r.commands.length) {
+    h += '<p class="cfg-desc">' + esc(t('app.bin.none')) + '</p>' +
+      '<pre class="bin-example">{ "commands": { "migrate": ["migrate", "--yes"] } }</pre>';
+  } else {
+    h += '<div class="scripts-list">' + r.commands.map(n =>
+      '<div class="cfg-row"><span class="cfg-lbl">' + esc(n) + '</span>' +
+      '<span class="cfg-val"><button type="button" class="btn-xs btn-soft" ' +
+      'onclick="rodarBin(\'' + esc(n) + '\')">' +
+      '<i class="fa-solid fa-play"></i> ' + esc(t('app.scripts.run')) +
+      '</button></span></div>').join('') + '</div>';
+  }
+  return h + '<div class="form-field bin-free">' +
+    '<label class="form-label" for="bin-args">' + esc(t('app.bin.free')) + '</label>' +
+    '<textarea id="bin-args" class="inline-input" rows="2" spellcheck="false" ' +
+    'autocapitalize="off" placeholder="' + esc(t('app.bin.free_ph')) + '"></textarea>' +
+    '<div class="args-foot"><span class="args-hint">' + esc(t('app.bin.free_hint')) + '</span>' +
+    '<button type="button" class="btn-xs btn-primary" onclick="rodarBin(\'\')">' +
+    '<i class="fa-solid fa-play"></i> ' + esc(t('app.scripts.run')) + '</button></div></div>';
+}
+
+function binArgs() {
+  const el = document.getElementById('bin-args');
+  if (!el) return [];
+  return el.value.split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.trim() !== '');
+}
+window.rodarBin = (nome) => {
+  const extra = nome ? [] : binArgs();
+  executar('bin', nome, extra.length ? JSON.stringify(extra) : '');
+};
 
 // No protótipo, um script chamado `test` termina em erro de propósito: o
 // desfecho que mais importa avaliar é o que falha, não o que dá certo.

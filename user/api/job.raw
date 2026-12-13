@@ -34,13 +34,30 @@ $args    = trim((string)($qs['args'] ?? ''));
 
 // A lista fechada também vive aqui: o binário revalida, mas recusar cedo evita
 // invocá-lo à toa e dá uma mensagem que o painel sabe traduzir.
-if (!in_array($command, ['install', 'update', 'ci', 'run', 'rebuild'], true)) {
+if (!in_array($command, ['install', 'update', 'ci', 'run', 'rebuild', 'bin'], true)) {
     selynt_json(['ok' => false, 'error' => 'invalid_command', 'message' => selynt_t('errors.invalid_command')]);
     exit(0);
 }
 if ($command === 'run' && $script === '') {
     selynt_json(['ok' => false, 'error' => 'missing_script', 'message' => selynt_t('errors.missing_script')]);
     exit(0);
+}
+
+// `bin` takes its free arguments as a JSON list (one item per argument, spaces
+// included); the binary validates them again.
+if ($command === 'bin' && $args !== '') {
+    $list = json_decode($args, true);
+    if (!is_array($list) || !array_is_list($list) || count($list) > 64) {
+        selynt_json(['ok' => false, 'error' => 'invalid_arguments', 'message' => selynt_t('app.job.err_args')]);
+        exit(0);
+    }
+    foreach ($list as $a) {
+        if (!is_string($a) || strlen($a) > 1024 || strpbrk($a, "\r\n\0") !== false) {
+            selynt_json(['ok' => false, 'error' => 'invalid_arguments', 'message' => selynt_t('app.job.err_args')]);
+            exit(0);
+        }
+    }
+    $args = json_encode($list, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
 $cmd = ['run-job', $name, $command];

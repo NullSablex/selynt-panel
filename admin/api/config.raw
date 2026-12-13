@@ -106,6 +106,22 @@ if ($action === 'save_npm_policy') {
     exit(0);
 }
 
+if ($action === 'get_binary_policy') {
+    selynt_json(selynt_run(['admin', 'binary-policy'])); exit(0);
+}
+
+// Its own policy, separate from npm: turning one group off leaves the other.
+if ($action === 'save_binary_policy') {
+    selynt_require_post();
+    $enabled = ((string)($input['enabled'] ?? '')) === '1' ? 'true' : 'false';
+    $res = selynt_run(['admin', 'save-binary-policy', '--enabled', $enabled]);
+    if (!($res['ok'] ?? false) && trim((string)($res['message'] ?? '')) === '') {
+        $res['message'] = selynt_t('errors.generic');
+    }
+    selynt_json($res);
+    exit(0);
+}
+
 if ($action === 'get_locale') {
     selynt_json([
         'ok'      => true,
