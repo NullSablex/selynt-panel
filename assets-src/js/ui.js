@@ -5,6 +5,7 @@
 // uma e não as outras.
 
 import { t } from './i18n.min.js';
+import { toast, confirm as slyConfirm } from './notify.min.js';
 
 /** Escapa texto para interpolar em HTML. */
 export function esc(s) {
@@ -127,4 +128,48 @@ export function statusBadge(a) {
   const f = failureOf(a);
   if (f) return { cls: 'offline', label: t('apps.failed'), icon: 'fa-triangle-exclamation', title: f.texto };
   return { cls: 'offline', label: t('apps.offline'), icon: 'fa-circle-xmark', title: '' };
+}
+
+// Removes an app after the user confirms, shared by the list and the app page.
+// Deleting the directory of an app that shares it with others deletes those
+// too: the core refuses with `cwd_shared` and names them, and only a second,
+// explicit confirmation goes on. Resolves to whether the app was removed.
+export async function removeApp(api, name) {
+  const label = t('apps.action.remove');
+  const ok = await slyConfirm({
+    title: t('apps.confirm.title', { action: label }),
+    text: t('apps.confirm.text', { action_lower: label.toLowerCase(), name }),
+    okText: label,
+    cancelText: t('common.cancel'),
+  });
+  if (!ok) return false;
+  const del = await slyConfirm({
+    title: t('apps.confirm.delete_title'),
+    text: t('apps.confirm.delete_text'),
+    okText: t('apps.confirm.delete_yes'),
+    cancelText: t('apps.confirm.delete_no'),
+  });
+  const p = new URLSearchParams({ name, action: 'remove' });
+  if (del) p.set('delete_dir', '1');
+  const send = () => fetch(`${api}/action.raw?${p}`, { method: 'POST' })
+    .then((r) => r.json()).catch(() => ({ ok: false }));
+
+  let r = await send();
+  if (!r.ok && r.error === 'cwd_shared') {
+    const sure = await slyConfirm({
+      title: t('apps.confirm.shared_title'),
+      text: t('apps.confirm.shared_text', { detail: r.message || '' }),
+      okText: t('apps.confirm.shared_yes'),
+      cancelText: t('common.cancel'),
+    });
+    if (!sure) return false;
+    p.set('confirm_shared', '1');
+    r = await send();
+  }
+  if (r.ok) {
+    toast('success', t('apps.confirm.success', { action_done: t('apps.action.remove_done') }));
+    return true;
+  }
+  toast('error', r.message || r.error || t('errors.action_failed'));
+  return false;
 }
