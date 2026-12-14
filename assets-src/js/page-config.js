@@ -185,3 +185,34 @@ npmSave.addEventListener('click',async()=>{
   renderNpmPolicy(r);
   npmMsg(t('admin.cfg.npm_saved'),'ok');
 });
+
+// Binary apps' own commands: a separate switch from npm.
+const binEnabled=document.getElementById('bin-enabled');
+const binSave=document.getElementById('bin-save');
+
+function binMsg(tx,c){
+  const el=document.getElementById('bin-msg');
+  el.className='cfg-msg '+c;el.textContent=tx;
+  setTimeout(()=>{el.textContent='';el.className='';},3000);
+}
+
+function renderBinPolicy(p){
+  binEnabled.checked=!!p.enabled;
+  binEnabled.disabled=false;
+  binSave.disabled=false;
+}
+
+fetch(API+'?action=get_binary_policy').then(r=>r.json()).then(r=>{
+  if(!r||!r.ok){binMsg((r&&r.message)||t('errors.generic'),'err');return;}
+  renderBinPolicy(r);
+}).catch(()=>binMsg(t('errors.generic'),'err'));
+
+binSave.addEventListener('click',async()=>{
+  binSave.disabled=true;
+  const p=new URLSearchParams({action:'save_binary_policy',enabled:binEnabled.checked?'1':'0'});
+  const r=await fetch(API+'?'+p,{method:'POST'}).then(x=>x.json()).catch(()=>null);
+  binSave.disabled=false;
+  if(!r||!r.ok){binMsg((r&&r.message)||t('errors.generic'),'err');return;}
+  renderBinPolicy(r);
+  binMsg(t('admin.cfg.npm_saved'),'ok');
+});

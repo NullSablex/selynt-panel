@@ -592,6 +592,67 @@ Paleta base (tema escuro padrão)
     border-color: var(--color-text-muted);
 }
 
+/* Run dialog: start arguments, one per line. Monospaced so spaces inside an
+   argument stay visible; no wrapping, since a wrapped line would read as two
+   arguments. */
+.selynt-modal-text #args-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    resize: vertical;
+    white-space: pre;
+    overflow-x: auto;
+}
+
+.selynt-modal-text .args-foot {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.selynt-modal-text .args-hint {
+    font-size: 0.74rem;
+    color: var(--color-text-muted);
+    line-height: 1.4;
+}
+
+.selynt-modal-text .btn-primary {
+    flex-shrink: 0;
+    border-color: transparent;
+    background-color: #4f46e5;
+    color: #fff;
+}
+
+.selynt-modal-text .run-section {
+    margin: 18px 0 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-card-border);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+/* The free-arguments box of the binary group: same look as the start
+   arguments, and an example of selynt.json when nothing is declared. */
+.selynt-modal-text #bin-args {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    resize: vertical;
+    white-space: pre;
+    overflow-x: auto;
+}
+
+.selynt-modal-text .bin-free {
+    margin-top: 12px;
+}
+
+.selynt-modal-text .bin-example {
+    margin: 6px 0 4px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background-color: rgba(148, 163, 184, 0.08);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.74rem;
+    white-space: pre-wrap;
+}
+
 /* Muitos scripts não podem empurrar o diálogo além da tela. */
 .selynt-modal-text .scripts-list {
     max-height: 46vh;
@@ -2086,28 +2147,6 @@ table.apps-table {
 .selynt-panel .stat-row:has(#entry-input) .stat-value {
     min-width: 0;
     margin-left: 12px;
-}
-
-/* Arguments: one per line, left-aligned and monospaced so spaces inside an
-   argument stay visible. Same width as the entry field, growing vertically. */
-.selynt-panel #args-input {
-    width: 24ch;
-    max-width: 100%;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-weight: 500;
-    text-align: left;
-    resize: vertical;
-    white-space: pre;
-    overflow-x: auto;
-}
-
-.selynt-panel .stat-row:has(#args-input) .stat-value {
-    min-width: 0;
-    margin-left: 12px;
-}
-
-.selynt-panel .nv-control:has(#args-input) {
-    align-items: flex-start;
 }
 
 .selynt-panel .nv-control:has(#entry-input) {
