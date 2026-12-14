@@ -1,42 +1,45 @@
-# Política de segurança
+# Security policy
 
-## Como relatar
+**English** · [Português](SECURITY.pt-BR.md)
 
-**Não abra issue pública para falha de segurança.**
+## How to report
 
-Use o [relato privado de vulnerabilidade][priv] deste repositório
-(aba *Security* → *Report a vulnerability*). O canal é privado entre quem
-relata e quem mantém, e permite publicar o aviso junto com a correção.
+**Do not open a public issue for a security flaw.**
+
+Use this repository's [private vulnerability reporting][priv]
+(*Security* tab → *Report a vulnerability*). The channel is private between
+the reporter and the maintainer, and lets the advisory be published together
+with the fix.
 
 [priv]: https://github.com/NullSablex/selynt-panel/security/advisories/new
 
-Ao relatar, ajuda incluir: a versão do plugin, a versão do DirectAdmin e do
-servidor web, o que era esperado e o que aconteceu, e o passo a passo para
-reproduzir.
+When reporting, it helps to include: the plugin version, the DirectAdmin and
+web server versions, what was expected and what happened, and the steps to
+reproduce.
 
-O projeto é mantido por uma pessoa, sem plantão: não há prazo de resposta
-garantido. Relatos de segurança têm prioridade sobre o resto da fila, e o
-retorno vem assim que possível.
+The project is maintained by one person, with no on-call: there is no
+guaranteed response time. Security reports take priority over the rest of the
+queue, and an answer comes as soon as possible.
 
-## Escopo
+## Scope
 
-O plugin roda sob o CGI do DirectAdmin e conversa com o `core-selynt`, que é
-setuid root. Interessa em especial qualquer caminho que permita:
+The plugin runs under DirectAdmin's CGI and talks to `core-selynt`, which is
+setuid root. Of particular interest is any path that allows:
 
-- uma conta ler ou operar aplicações, arquivos ou estado de outra;
-- alcançar os endpoints de `admin/` sem ser administrador;
-- injetar conteúdo nas páginas do painel (XSS) ou forjar requisição de outra
-  origem;
-- fazer o plugin invocar o binário com valor que o chamador controla e que o
-  binário trate como confiável.
+- one account to read or operate another's applications, files or state;
+- reaching the `admin/` endpoints without being an administrator;
+- injecting content into the panel pages (XSS) or forging a cross-origin
+  request;
+- making the plugin invoke the binary with a caller-controlled value that the
+  binary treats as trusted.
 
-Falha que exija acesso root prévio está fora de escopo.
+Flaws that require prior root access are out of scope.
 
-Vulnerabilidade no binário deve ser relatada em
+Vulnerabilities in the binary should be reported at
 [core-selynt](https://github.com/NullSablex/core-selynt/security/advisories/new),
-que é onde a correção sai.
+which is where the fix ships.
 
-## Divulgação
+## Disclosure
 
-A correção sai antes do detalhe técnico. Publicado o release corrigido, o
-aviso é divulgado com crédito a quem relatou, salvo pedido em contrário.
+The fix ships before the technical details. Once the fixed release is out, the
+advisory is published with credit to the reporter, unless asked otherwise.

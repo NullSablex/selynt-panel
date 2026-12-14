@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/lib/common.php';
 
-// Tudo pela query string: o CGI do DirectAdmin não entrega o corpo do POST ao
-// PHP — é o mesmo motivo pelo qual o seletor de idioma teve de abandoná-lo.
+// Everything through the query string: DirectAdmin's CGI does not hand the
+// POST body to PHP — the same reason the language picker had to drop it.
 $qs = [];
 parse_str((string)getenv('QUERY_STRING'), $qs);
 
@@ -21,8 +21,8 @@ if (selynt_method() !== 'POST') {
     exit(0);
 }
 
-// Interromper é o Ctrl+C do terminal: o binário manda SIGINT ao grupo de
-// processos e só recorre ao SIGKILL se o comando insistir.
+// Stopping is the terminal's Ctrl+C: the binary sends SIGINT to the process
+// group and only falls back to SIGKILL if the command insists.
 if (($qs['action'] ?? '') === 'stop') {
     selynt_json(selynt_run(['stop-job', $name]));
     exit(0);
@@ -32,8 +32,8 @@ $command = trim((string)($qs['command'] ?? ''));
 $script  = trim((string)($qs['script'] ?? ''));
 $args    = trim((string)($qs['args'] ?? ''));
 
-// A lista fechada também vive aqui: o binário revalida, mas recusar cedo evita
-// invocá-lo à toa e dá uma mensagem que o painel sabe traduzir.
+// The closed list lives here too: the binary validates again, but refusing
+// early avoids calling it for nothing and gives a message the panel translates.
 if (!in_array($command, ['install', 'update', 'ci', 'run', 'rebuild', 'bin'], true)) {
     selynt_json(['ok' => false, 'error' => 'invalid_command', 'message' => selynt_t('errors.invalid_command')]);
     exit(0);

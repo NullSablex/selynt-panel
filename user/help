@@ -61,8 +61,9 @@ $locale_active  = selynt_locale();
 
       <section class="help-grid">
 <?php
-// Cada cartão leva a uma seção da documentação. O conteúdo detalhado vive lá,
-// num idioma só — traduzir tudo aqui multiplicaria a manutenção por idioma.
+// Each card leads to a section of the documentation. The detailed content
+// lives there, in one language — translating it all here would multiply the
+// upkeep per language.
 $topics = [
     ['getting-started/', 'fa-solid fa-rocket',     'start'],
     ['applications/',    'fa-solid fa-code',       'build'],

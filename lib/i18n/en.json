@@ -421,5 +421,6 @@
   "admin.cfg.bin_enabled_desc": "Runs as the account, inside the app's sandbox and memory limits.",
   "apps.confirm.shared_title": "Other apps use this directory",
   "apps.confirm.shared_text": "The directory is shared: {detail}. Deleting it removes those apps as well, with all their files. Continue anyway?",
-  "apps.confirm.shared_yes": "Delete all"
+  "apps.confirm.shared_yes": "Delete all",
+  "dash.offline_hint": "Check whether they were stopped on purpose."
 }

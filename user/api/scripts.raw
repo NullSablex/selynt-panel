@@ -12,6 +12,6 @@ if ($name === '') {
     exit(0);
 }
 
-// Só leitura: devolve os nomes dos scripts do package.json. O binário resolve
-// a conta e lê o arquivo já sem privilégio.
+// Read-only: returns package.json script names, or a binary app's declared
+// commands. The binary resolves the account and reads the file unprivileged.
 selynt_json(selynt_run(['scripts', $name]));

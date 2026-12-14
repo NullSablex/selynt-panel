@@ -1,8 +1,8 @@
-// Altura disponível para o painel.
+// Height available to the panel.
 //
-// O painel é servido dentro de um iframe do DirectAdmin, então `100vh` mede a
-// janela toda e não o espaço que sobrou. Esta medida vira a variável CSS que o
-// layout usa.
+// The panel is served inside a DirectAdmin iframe, so `100vh` measures the
+// whole window and not the space left over. This measure becomes the CSS
+// variable the layout uses.
 
 import { getRoot } from './dom.min.js';
 
@@ -16,8 +16,8 @@ export function setAvailableHeight() {
   } catch (e) {}
 }
 
-// A medida vale no primeiro paint e a cada mudança de janela; sem o listener
-// o painel encolhe ou sobra quando o usuário redimensiona.
+// The measure applies on first paint and on every window change; without the
+// listener the panel shrinks or overflows when the user resizes.
 function init() {
   setAvailableHeight();
   window.addEventListener('resize', setAvailableHeight);

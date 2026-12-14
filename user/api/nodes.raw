@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/lib/common.php';
 
-// Formato do arquivo: "path version" por linha (ex: "/usr/local/bin/node v20.15.1")
+// File format: "path version" per line (e.g. "/usr/local/bin/node v20.15.1")
 $nv_file = SELYNT_PLUGIN_DIR . '/etc/node_versions';
 $versions = [];
 
@@ -23,9 +23,9 @@ if (file_exists($nv_file)) {
     }
 }
 
-// Da mais nova para a mais antiga. O core já grava ordenado, mas o arquivo
-// pode ter sido escrito por uma versão anterior, e aqui só se lê o que está
-// gravado: sem isto, o painel exibe a ordem da varredura (v25, v20, v22, v24).
+// Newest to oldest. The core already writes it sorted, but the file may have
+// been written by an older version, and this only reads what is stored:
+// without this, the panel shows the scan order (v25, v20, v22, v24).
 usort($versions, static function (array $a, array $b): int {
     $parse = static function (string $v): array {
         $n = array_map('intval', explode('.', ltrim($v, 'v')));
@@ -35,7 +35,7 @@ usort($versions, static function (array $a, array $b): int {
         ?: strcmp($a['path'], $b['path']);
 });
 
-// Se nenhuma versão configurada, oferecer default do PATH
+// With no version configured, offer the PATH default
 if (empty($versions)) {
     $ver = trim((string)shell_exec('node --version 2>/dev/null'));
     $label = $ver !== ''

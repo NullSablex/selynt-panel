@@ -9,7 +9,7 @@ $username = selynt_username();
 $pluginBase = '/CMD_PLUGINS/selynt_panel';
 $v = SELYNT_VERSION;
 
-// Domínio selecionado no DA (env ou query string)
+// Domain selected in DA (env or query string)
 $selected = trim((string)getenv('DOMAIN'));
 if ($selected === '') {
     $qs = [];
@@ -17,7 +17,7 @@ if ($selected === '') {
     $selected = trim((string)($qs['domain'] ?? ''));
 }
 
-// Chama o binário para listar domínios (filtrado se há seleção)
+// Calls the binary to list domains (filtered when there is a selection)
 $domains_result = null;
 if ($bin_ok) {
     $args = ['domains'];

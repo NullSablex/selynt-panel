@@ -1,8 +1,8 @@
-// Tradução no cliente.
+// Client-side translation.
 //
-// O dicionário chega pronto em `window.__SELYNT_I18N`, montado pelo PHP: a
-// página já sabe o idioma quando renderiza, e buscá-lo de novo aqui só daria
-// a chance de os dois discordarem.
+// The dictionary arrives ready in `window.__SELYNT_I18N`, built by PHP: the
+// page already knows the language when it renders, and fetching it again here
+// would only give the two a chance to disagree.
 
 export function t(key, vars) {
   const bundle = (typeof window !== 'undefined' && window.__SELYNT_I18N) || null;

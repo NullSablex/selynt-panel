@@ -1,28 +1,29 @@
-# Contribuindo com o Selynt Panel
+# Contributing to Selynt Panel
 
-Obrigado pelo interesse em contribuir! Leia este guia antes de abrir uma issue ou
-pull request.
+**English** · [Português](CONTRIBUTING.pt-BR.md)
 
-## Antes de começar
+Thanks for your interest in contributing! Read this guide before opening an
+issue or pull request.
 
-- Verifique se já existe uma
-  [issue](https://github.com/NullSablex/selynt-panel/issues) aberta para o
-  problema ou funcionalidade.
-- Para mudanças significativas, abra uma issue primeiro para discutir a
-  abordagem antes de implementar.
-- **Falha de segurança não vai em issue pública.** Use o
-  [relato privado](https://github.com/NullSablex/selynt-panel/security/advisories/new);
-  ver [SECURITY.md](SECURITY.md).
-- Ao contribuir, você concorda que seu código será licenciado sob os mesmos
-  termos da [licença do projeto](LICENSE) (AGPL-3.0-or-later).
+## Before you start
 
-## Configurando o ambiente
+- Check whether an [issue](https://github.com/NullSablex/selynt-panel/issues)
+  is already open for the problem or feature.
+- For significant changes, open an issue first to discuss the approach before
+  implementing it.
+- **Security flaws do not go in a public issue.** Use
+  [private reporting](https://github.com/NullSablex/selynt-panel/security/advisories/new);
+  see [SECURITY.md](SECURITY.md).
+- By contributing, you agree that your code is licensed under the same terms as
+  the [project license](LICENSE) (AGPL-3.0-or-later).
 
-**Pré-requisitos:**
+## Setting up the environment
 
-- Node.js 20+ e npm (só para compilar os assets)
-- PHP CLI (para conferir a sintaxe das páginas)
-- Um servidor com DirectAdmin, para testar de verdade
+**Prerequisites:**
+
+- Node.js 20+ and npm (only to build the assets)
+- PHP CLI (to check page syntax)
+- A server with DirectAdmin, to test for real
 
 ```bash
 git clone https://github.com/NullSablex/selynt-panel
@@ -30,102 +31,109 @@ cd selynt-panel
 npm install
 ```
 
-**Compilar os assets** (CSS e JS minificados em `images/assets/`):
+**Build the assets** (minified CSS and JS in `images/assets/`):
 
 ```bash
 npm run build
 ```
 
-**Executar os módulos do painel:**
+**Run the panel modules:**
 
 ```bash
 npm run check
 ```
 
-Cada módulo roda num DOM mínimo, e os handlers citados nos `onclick` são
-cobrados no `window`. Serve para pegar o que o build não pega: uma função pode
-compilar, executar sem erro e mesmo assim o botão não fazer nada, porque o
-atributo é resolvido no escopo global e o módulo tem o seu próprio.
+Each module runs in a minimal DOM, and the handlers named in `onclick`
+attributes must exist on `window`. It catches what the build does not: a
+function can compile, run without error and still leave the button doing
+nothing, because the attribute resolves in the global scope and the module has
+its own.
 
-**Conferir a sintaxe PHP:**
+**Check PHP syntax:**
 
 ```bash
 find lib hooks -type f \( -name '*.php' -o -name '*.raw' \) -exec php -l {} \;
 find user admin -type f ! -name '*.md' -exec php -l {} \;
 ```
 
-As páginas de `user/` e `admin/` **não têm extensão** — o DirectAdmin executa o
-arquivo cujo nome bate com o caminho pedido. São scripts PHP mesmo assim.
+The pages in `user/` and `admin/` **have no extension** — DirectAdmin runs the
+file whose name matches the requested path. They are PHP scripts all the same.
 
-## Estrutura do projeto
+## Project layout
 
 ```
-user/          ← páginas e endpoints do painel do usuário
-admin/         ← páginas e endpoints do painel do administrador
-lib/           ← código PHP compartilhado (common.php) e traduções em lib/i18n/
-assets-src/    ← fonte do CSS e dos módulos JS (é o que se edita)
-images/assets/ ← saída minificada do build (não editar à mão)
-templates/     ← templates de vhost do servidor web
-hooks/         ← hooks do DirectAdmin
-scripts/       ← instalação, atualização e remoção
-bin/           ← o binário core-selynt
-tools/         ← ferramentas de desenvolvimento (não vão no pacote)
+user/          ← user panel pages and endpoints
+admin/         ← admin panel pages and endpoints
+lib/           ← shared PHP code (common.php) and translations in lib/i18n/
+assets-src/    ← CSS and JS module source (what you edit)
+images/assets/ ← minified build output (do not edit by hand)
+templates/     ← web server vhost templates
+hooks/         ← DirectAdmin hooks
+scripts/       ← install, update and removal
+bin/           ← the core-selynt binary
+tools/         ← development tools (not packaged)
 ```
 
-## Regras de código
+## Code rules
 
-- **Editar `assets-src/`, nunca `images/assets/`** — a segunda é gerada pelo
-  build e qualquer alteração à mão é perdida no próximo `npm run build`.
-- **Antes de escrever CSS, procurar a classe em `assets-src/css/panel.css`** —
-  boa parte do design já está lá. Criar uma regra que já existe gera duplicata
-  que sobrescreve a original, e o sintoma costuma ser visual e sutil.
-- **Todo texto ao usuário passa por `selynt_t_html()`** — as traduções ficam em
-  `lib/i18n/`. Sem string fixa na página.
-- **Escapar tudo que vem do usuário** — use a `esc()` do módulo compartilhado.
-- **O plugin não roda como root.** Operação privilegiada é responsabilidade do
-  binário [core-selynt](https://github.com/NullSablex/core-selynt), que é setuid
-  e valida quem chama. Não contorne isso com `sudo`, script auxiliar ou
-  permissão ampliada.
-- **Não confiar em valor vindo do cliente** — nome de conta, caminho e variável
-  de ambiente são entrada hostil até prova em contrário.
+- **Edit `assets-src/`, never `images/assets/`** — the latter is generated by
+  the build and any hand edit is lost on the next `npm run build`.
+- **Before writing CSS, look for the class in `assets-src/css/panel.css`** —
+  much of the design is already there. Writing a rule that already exists
+  creates a duplicate that overrides the original, and the symptom tends to be
+  visual and subtle.
+- **All user-facing text goes through `selynt_t_html()`** — translations live
+  in `lib/i18n/`. No hardcoded strings in pages.
+- **Escape everything that comes from the user** — use `esc()` from the shared
+  module.
+- **The plugin does not run as root.** Privileged operations belong to the
+  [core-selynt](https://github.com/NullSablex/core-selynt) binary, which is
+  setuid and validates its caller. Do not work around that with `sudo`, a
+  helper script or widened permissions.
+- **Do not trust values from the client** — account name, path and environment
+  variable are hostile input until proven otherwise.
+- **English in the repository.** Code, identifiers, comments and the README are
+  written in English, and interface text goes through `lib/i18n/`. Document
+  translations live in separate files (`README.pt-BR.md`, for example).
 
-## Uso de IA
+## AI usage
 
-O uso de ferramentas de IA (assistentes de código, LLMs, tradutores) neste
-projeto é **permitido e bem-vindo**. Em resumo:
+Using AI tools (coding assistants, LLMs, translators) in this project is
+**allowed and welcome**. In short:
 
-- **Você é o responsável.** Quem abre o PR assume autoria e responsabilidade
-  integral pelo que enviou — revise e entenda o código, tenha usado IA ou não.
-- **Sem co-autoria de IA.** A autoria é humana; não atribua co-autoria a um
-  assistente em commits ou PRs (`Co-Authored-By:` de IA, "gerado por", etc.).
-- **Sem preconceito.** Nenhuma contribuição é rejeitada *só por* ter sido feita
-  com auxílio de IA — o que vale é o mérito dela.
+- **You are responsible.** Whoever opens the PR takes authorship and full
+  responsibility for what they submit — review and understand the code, whether
+  you used AI or not.
+- **No AI co-authorship.** Authorship is human; do not credit an assistant as
+  co-author in commits or PRs (AI `Co-Authored-By:`, "generated by", etc.).
+- **No prejudice.** No contribution is rejected *just because* it was made with
+  the help of AI — what counts is its merit.
 
-Detalhes completos em [AI-POLICY.md](AI-POLICY.md).
+Full details in [AI-POLICY.md](AI-POLICY.md).
 
-## Abrindo uma Pull Request
+## Opening a pull request
 
-1. Crie um branch a partir de `master`: `git checkout -b feat/minha-mudanca`
-2. Faça as alterações seguindo as regras acima.
-3. Rode `npm run build` e `npm run check`, e confira a sintaxe PHP.
-4. Se a mudança é visível a quem usa, atualize o `CHANGELOG.md`.
-5. Abra a PR com uma descrição clara do que mudou e por quê.
+1. Create a branch from `master`: `git checkout -b feat/my-change`
+2. Make the changes following the rules above.
+3. Run `npm run build` and `npm run check`, and check PHP syntax.
+4. If the change is visible to users, update `CHANGELOG.md`.
+5. Open the PR with a clear description of what changed and why.
 
-## Reportando bugs
+## Reporting bugs
 
-Inclua na issue:
+Include in the issue:
 
-- Versão do plugin (o campo `version=` em `plugin.conf`, no diretório do
-  plugin) e do `core-selynt` (`core-selynt --version`)
-- Versão do DirectAdmin e qual servidor web (OpenLiteSpeed, LiteSpeed, Apache…)
-- Passos para reproduzir
-- Comportamento esperado e o que aconteceu
-- Saída de `Diagnóstico` no painel do administrador, quando fizer sentido
+- Plugin version (the `version=` field in `plugin.conf`, in the plugin
+  directory) and `core-selynt` version (`core-selynt --version`)
+- DirectAdmin version and which web server (OpenLiteSpeed, LiteSpeed, Apache…)
+- Steps to reproduce
+- Expected behaviour and what happened
+- Output of `Diagnostic` in the admin panel, when relevant
 
-## Sugestões de melhoria
+## Suggesting improvements
 
-Abra uma issue descrevendo:
+Open an issue describing:
 
-- O problema que a mudança resolveria
-- Como você imagina que funcionaria
-- Alternativas que você considerou
+- The problem the change would solve
+- How you picture it working
+- Alternatives you considered

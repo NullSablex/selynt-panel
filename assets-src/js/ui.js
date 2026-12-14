@@ -1,44 +1,44 @@
-// Utilitários que todas as páginas usam.
+// Utilities every page uses.
 //
-// Estavam copiados em cada uma — `esc` em sete, `fmtBytes` e `uptime` em três.
-// Cópias assim divergem sem que nada aponte para elas: basta alguém corrigir
-// uma e não as outras.
+// They used to be copied into each one — `esc` in seven, `fmtBytes` and
+// `uptime` in three. Copies like that drift apart with nothing pointing at
+// them: it takes someone fixing one and not the others.
 
 import { t } from './i18n.min.js';
 import { toast, confirm as slyConfirm } from './notify.min.js';
 
-/** Escapa texto para interpolar em HTML. */
+/** Escapes text for interpolation into HTML. */
 export function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[c]);
 }
 
-/** Nome de aplicação como id de CSS: só o que um seletor aceita. */
+/** An application name as a CSS id: only what a selector accepts. */
 export function cssId(n) {
   return String(n).replace(/[^A-Za-z0-9_-]/g, '_');
 }
 
-/** Bytes em MB ou GB. `null` vira travessão. */
+/** Bytes as MB or GB. `null` becomes a dash. */
 export function fmtBytes(b, dash = '—') {
   if (b == null) return dash;
   const mb = b / 1048576;
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
 }
 
-/** Como `fmtBytes`, mas sem casa decimal quando o valor é redondo. */
+/** Like `fmtBytes`, but without a decimal place when the value is round. */
 export function fmtMB(b, dash = '—') {
   if (b == null) return dash;
   const mb = Math.round(b / 1048576);
   return mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0)} GB` : `${mb} MB`;
 }
 
-/** Tempo decorrido desde `ts` (epoch em segundos).
+/** Time elapsed since `ts` (epoch seconds).
  *
- * O cálculo é um só; o que muda é a apresentação. `'short'` cabe numa coluna
- * de tabela ("2d 3h"); `'long'` fala com o usuário e é traduzido
- * ("2 dias e 3 horas"). Eram duas funções, e duas funções para uma conta é
- * uma delas esperando ficar para trás.
+ * There is one calculation; what changes is the presentation. `'short'` fits
+ * a table column ("2d 3h"); `'long'` speaks to the user and is translated
+ * ("2 days and 3 hours"). There used to be two functions, and two functions
+ * for one sum is one of them waiting to fall behind.
  */
 export function uptime(ts, format = 'short') {
   let s = Math.max(0, Math.floor(Date.now() / 1000 - ts));
@@ -70,19 +70,19 @@ export function uptime(ts, format = 'short') {
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
 }
 
-/** Rótulo traduzido do tipo de aplicação. */
+/** Translated label of the application type. */
 export function typeLabel(ty) {
   if (ty === 'node') return t('type.node');
   if (ty === 'binary') return t('type.binary');
   return ty || '—';
 }
 
-/** Se esta versão do Node deixa de executar esta entrada TypeScript.
+/** Whether this Node version cannot run this TypeScript entry.
  *
- * Espelha `runtime::node::typescript_refusal` do core, que é quem recusa de
- * fato no start; aqui só se antecipa o aviso. A remoção de tipos ficou ligada
- * por padrão no 22.18.0 e no 23.6.0. Versão ilegível não gera aviso: sem
- * saber, não há o que afirmar.
+ * Mirrors the core's `runtime::node::typescript_refusal`, which is what
+ * actually refuses at start; this only brings the warning forward. Type
+ * stripping became on by default in 22.18.0 and 23.6.0. An unreadable version
+ * raises no warning: without knowing, there is nothing to assert.
  */
 export function tsUnsupported(entry, version) {
   if (!/\.(ts|mts|cts)$/.test(String(entry || '').trim())) return false;
@@ -95,38 +95,38 @@ export function tsUnsupported(entry, version) {
   return false;
 }
 
-/** Por que o app não está no ar, quando caiu ou não subiu sem ninguém pedir.
+/** Why the app is not up, when it went down or did not come up unasked.
  *
- * Vem do core: `last_error` é a última falha registrada (start pela tela, boot
- * ou varredura de portas); `unexpected_stop` é o app marcado para rodar e
- * parado — cobre também a queda do próprio app. `null` quando não há o que
- * alertar.
+ * Comes from the core: `last_error` is the last recorded failure (start from
+ * the page, boot or port sweep); `unexpected_stop` is an app marked to run and
+ * stopped — it also covers the app crashing on its own. `null` when there is
+ * nothing to warn about.
  */
 export function failureOf(a) {
   if (!a || a.status === 'RUNNING') return null;
   const e = a.last_error;
   if (!e && !a.unexpected_stop) return null;
-  let texto;
+  let text;
   if (e) {
-    const chave = 'app.fail.' + e.code;
-    const traduzido = t(chave);
-    texto = traduzido !== chave ? traduzido : (e.message || t('app.fail.generic'));
+    const key = 'app.fail.' + e.code;
+    const traduzido = t(key);
+    text = traduzido !== key ? traduzido : (e.message || t('app.fail.generic'));
   } else {
-    texto = t('app.fail.unexpected');
+    text = t('app.fail.unexpected');
   }
   let quando = '';
   if (e && e.at) {
     const origem = t('app.fail.origin.' + (e.origin || 'panel'));
     quando = t('app.fail.when', { origin: origem, time: new Date(e.at * 1000).toLocaleString() });
   }
-  return { texto, quando };
+  return { text, quando };
 }
 
-/** Selo de status de um app: online, offline ou com falha. */
+/** An app's status badge: online, offline or failed. */
 export function statusBadge(a) {
   if (a.status === 'RUNNING') return { cls: 'online', label: t('apps.online'), icon: 'fa-circle', title: '' };
   const f = failureOf(a);
-  if (f) return { cls: 'offline', label: t('apps.failed'), icon: 'fa-triangle-exclamation', title: f.texto };
+  if (f) return { cls: 'offline', label: t('apps.failed'), icon: 'fa-triangle-exclamation', title: f.text };
   return { cls: 'offline', label: t('apps.offline'), icon: 'fa-circle-xmark', title: '' };
 }
 

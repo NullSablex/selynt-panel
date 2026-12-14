@@ -56,9 +56,9 @@ else
     INSTALL_FAILED=1
 fi
 
-# O bwrap é o que confina a execução de comandos das aplicações. Sem ele o
-# painel recusa executar, em vez de rodar sem sandbox — então a falta é
-# reportada aqui, e não descoberta pelo cliente no primeiro npm install.
+# bwrap is what confines the applications' commands. Without it the panel
+# refuses to run them, rather than running without a sandbox — so its absence
+# is reported here, not discovered by the customer on the first npm install.
 if [ -x "$BWRAP" ]; then
     sly_sub "sandbox " "$("$BWRAP" --version 2>/dev/null || echo present)"
 else

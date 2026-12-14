@@ -13,9 +13,9 @@ function selynt_debug_mode(): bool {
 }
 
 /**
- * Resolve o home real do usuário atual.
- * Cadeia: posix_getpwnam(USERNAME) → /home/$USERNAME → posix_geteuid → HOME env.
- * Idêntico ao home_dir() do selyntctl antigo para garantir robustez no contexto CGI do DA.
+ * Resolves the current user's real home.
+ * Chain: posix_getpwnam(USERNAME) → /home/$USERNAME → posix_geteuid → HOME env.
+ * Kept robust for DirectAdmin's CGI context, where some of these may be missing.
  */
 function selynt_home(): string {
     $u = trim((string)getenv('USERNAME'));
@@ -28,7 +28,7 @@ function selynt_home(): string {
         }
         return '/home/' . $u;
     }
-    // USERNAME vazio: resolver pelo eUID real do processo
+    // Empty USERNAME: resolve from the process's real eUID
     if (function_exists('posix_getpwuid') && function_exists('posix_geteuid')) {
         $pw = @posix_getpwuid(@posix_geteuid());
         if (is_array($pw) && isset($pw['dir']) && (string)$pw['dir'] !== '') {
@@ -52,9 +52,9 @@ function selynt_run(array $args): array {
     $username  = selynt_username();
     $state_dir = '/var/lib/selynt_panel/' . $username;
 
-    // Passa HOME, USERNAME e SELYNT_STATE_DIR explicitamente para o binário.
-    // HOME: para o binário resolver cwd dos apps no home do user.
-    // USERNAME: para o binário resolver uid/gid do user real (drop de privilégio).
+    // Passes HOME, USERNAME and SELYNT_STATE_DIR explicitly to the binary.
+    // HOME: so the binary resolves the apps' cwd in the user's home.
+    // USERNAME: so the binary resolves the real user's uid/gid (privilege drop).
     $cmd  = 'HOME=' . escapeshellarg($home);
     $cmd .= ' USERNAME=' . escapeshellarg($username);
     $cmd .= ' SELYNT_STATE_DIR=' . escapeshellarg($state_dir);
@@ -64,7 +64,7 @@ function selynt_run(array $args): array {
         $cmd .= ' ' . escapeshellarg((string)$arg);
     }
 
-    // proc_open: captura stdout e stderr sem depender de nenhum arquivo externo.
+    // proc_open: captures stdout and stderr without depending on any external file.
     $desc = [
         0 => ['pipe', 'r'],
         1 => ['pipe', 'w'],
@@ -83,7 +83,7 @@ function selynt_run(array $args): array {
 
     $result = json_decode($stdout, true);
     if (!is_array($result)) {
-        // Sempre mostra o que veio do binário — sem depender de debug mode
+        // Always shows what came from the binary — without depending on debug mode
         return [
             'ok'      => false,
             'error'   => 'binary_error',
@@ -110,12 +110,12 @@ function selynt_method(): string {
 }
 
 /**
- * Corpo bruto da requisição, sem interpretar.
+ * The raw request body, uninterpreted.
  *
- * O CGI do DirectAdmin nem sempre preenche `php://input`, e nem sempre informa
- * `CONTENT_LENGTH` no mesmo lugar — por isso as três tentativas. Usado por quem
- * envia um arquivo inteiro, que não cabe em query string e não deve passar por
- * form-encoding no caminho.
+ * DirectAdmin's CGI does not always fill `php://input`, nor always report
+ * `CONTENT_LENGTH` in the same place — hence the three attempts. Used by
+ * whoever sends a whole file, which does not fit in a query string and must
+ * not go through form-encoding on the way.
  */
 function selynt_body(): string {
     $len = (int)getenv('CONTENT_LENGTH');
@@ -137,11 +137,11 @@ function selynt_input(): array {
 
     if (selynt_method() !== 'POST') return $data;
 
-    // Content-Length: DA CGI pode usar CONTENT_LENGTH ou HTTP_CONTENT_LENGTH
+    // Content-Length: DA's CGI may use CONTENT_LENGTH or HTTP_CONTENT_LENGTH
     $len = (int)getenv('CONTENT_LENGTH');
     if ($len <= 0) $len = (int)getenv('HTTP_CONTENT_LENGTH');
 
-    // Ler body: fread(STDIN) com length, ou php://input como fallback
+    // Read the body: fread(STDIN) with length, or php://input as a fallback
     $body = '';
     if ($len > 0) {
         $body = (string)fread(STDIN, min($len, 4 * 1024 * 1024));
@@ -151,11 +151,11 @@ function selynt_input(): array {
     }
     if ($body === '') return $data;
 
-    // Content-Type: DA CGI pode usar CONTENT_TYPE ou HTTP_CONTENT_TYPE
+    // Content-Type: DA's CGI may use CONTENT_TYPE or HTTP_CONTENT_TYPE
     $ct = (string)getenv('CONTENT_TYPE');
     if ($ct === '') $ct = (string)getenv('HTTP_CONTENT_TYPE');
 
-    // JSON: por content-type ou detecção de { no início
+    // JSON: by content-type or by detecting { at the start
     if (strpos($ct, 'application/json') !== false || ($body[0] ?? '') === '{') {
         $decoded = json_decode($body, true);
         if (is_array($decoded)) return $decoded;
@@ -168,8 +168,8 @@ function selynt_input(): array {
 }
 
 /**
- * Exige método POST. Retorna JSON 405 e encerra se não for POST.
- * Autenticação e sessão são gerenciadas pelo DirectAdmin.
+ * Requires the POST method. Returns a JSON 405 and exits otherwise.
+ * Authentication and session are handled by DirectAdmin.
  */
 function selynt_require_post(): void {
     if (selynt_method() !== 'POST') {
@@ -191,15 +191,16 @@ function selynt_username(): string {
 }
 
 /**
- * Marca o tema no <html> antes do primeiro paint.
+ * Marks the theme on <html> before the first paint.
  *
- * O CSS assume escuro; o claro depende de uma classe. Quem a aplicava era um
- * módulo no fim do body — e módulo é adiado, então a página pintava escura e
- * clareava depois. Inline e antes do markup, a decisão já está tomada quando o
- * navegador desenha.
+ * The CSS assumes dark; light depends on a class. It used to be applied by a
+ * module at the end of the body — and modules are deferred, so the page
+ * painted dark and lightened afterwards. Inline and before the markup, the
+ * decision is made by the time the browser draws.
  *
- * A marca vai no <html> porque `.selynt-panel` ainda não existe neste ponto;
- * o CSS casa com ela por herança. `panel.js` continua dono da troca em si.
+ * The mark goes on <html> because `.selynt-panel` does not exist yet at this
+ * point; the CSS matches it by inheritance. `panel.js` still owns the toggle
+ * itself.
  */
 function selynt_theme_boot_tag(): string {
     return '<script>(function(){try{'

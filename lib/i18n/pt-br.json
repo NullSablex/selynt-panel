@@ -421,5 +421,6 @@
   "admin.cfg.bin_enabled_desc": "Roda como a conta, dentro do sandbox e dos limites de memória do app.",
   "apps.confirm.shared_title": "Outros apps usam esta pasta",
   "apps.confirm.shared_text": "A pasta é compartilhada: {detail}. Apagá-la remove também esses apps, com todos os arquivos. Continuar mesmo assim?",
-  "apps.confirm.shared_yes": "Apagar todos"
+  "apps.confirm.shared_yes": "Apagar todos",
+  "dash.offline_hint": "Verifique se estão paradas por opção."
 }
