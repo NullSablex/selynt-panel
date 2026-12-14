@@ -1,15 +1,15 @@
-// Formulário de criação: monta o cwd e o host a partir do domínio escolhido.
+// Creation form: builds the cwd and host from the chosen domain.
 //
-// A página entrega os dados em `window.__SELYNT_CREATE`; o resto vive aqui.
+// The page hands over the data in `window.__SELYNT_CREATE`; the rest lives here.
 
 import { t } from './i18n.min.js';
 import { esc, tsUnsupported } from './ui.min.js';
 
 const { user: _user, domains: _domainsData } = window.__SELYNT_CREATE ?? {};
 
-// Preenche o seletor de host com os domínios e subdomínios da conta. A
-// extração do JavaScript para módulos deixou este bloco para trás, e o
-// <select> ficava só com a opção vazia do HTML: não havia o que escolher.
+// Fills the host picker with the account's domains and subdomains. Moving the
+// JavaScript into modules left this block behind, and the <select> kept only
+// the HTML's empty option: there was nothing to choose.
 {
   const sel = document.getElementById('f-host');
   if (!_domainsData || !_domainsData.ok || !Array.isArray(_domainsData.domains) || !_domainsData.domains.length) {
@@ -60,13 +60,13 @@ const nvRes = await fetch('/CMD_PLUGINS/selynt_panel/api/nodes.raw').then(r=>r.j
   }
 }
 
-// Versão de cada runtime oferecido, para avisar antes de criar um app que o
-// Node escolhido não executaria.
-const versaoDe = new Map(((nvRes && nvRes.versions) || []).map((v) => [v.path, v.version]));
-function avisoTs() {
+// Version of each runtime offered, to warn before creating an app the chosen
+// Node would not run.
+const versionOf = new Map(((nvRes && nvRes.versions) || []).map((v) => [v.path, v.version]));
+function tsNotice() {
   const node = document.getElementById('f-type').value === 'node';
   const entry = document.getElementById('f-entry').value;
-  const ver = versaoDe.get(document.getElementById('f-node-version').value);
+  const ver = versionOf.get(document.getElementById('f-node-version').value);
   const ruim = node && tsUnsupported(entry, ver);
   document.getElementById('ts-warn').style.display = ruim ? '' : 'none';
   if (ruim) {
@@ -75,8 +75,8 @@ function avisoTs() {
   }
 }
 
-document.getElementById('f-entry').addEventListener('input', function() { this.dataset.auto = '0'; avisoTs(); });
-['f-node-version', 'f-type'].forEach((id) => document.getElementById(id).addEventListener('change', avisoTs));
+document.getElementById('f-entry').addEventListener('input', function() { this.dataset.auto = '0'; tsNotice(); });
+['f-node-version', 'f-type'].forEach((id) => document.getElementById(id).addEventListener('change', tsNotice));
 ['f-host', 'f-type'].forEach(id => document.getElementById(id).addEventListener('change', onFormChange));
 document.getElementById('f-name').addEventListener('input', onFormChange);
 

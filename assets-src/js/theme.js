@@ -2,9 +2,9 @@ import { getRoot } from './dom.min.js';
 
 const ROOT = getRoot();
 
-// Tema escolhido pelo usuário, quando houver. O painel espelha o tema do
-// DirectAdmin por padrão, mas fora da skin não há DA na página para observar —
-// então a escolha explícita fica guardada aqui e tem prioridade.
+// The theme the user chose, if any. The panel mirrors DirectAdmin's theme by
+// default, but outside the skin there is no DA on the page to watch — so the
+// explicit choice is stored here and takes priority.
 const THEME_KEY = 'selynt.theme';
 
 function storedTheme() {
@@ -12,7 +12,7 @@ function storedTheme() {
     const v = localStorage.getItem(THEME_KEY);
     return v === 'light' || v === 'dark' ? v : null;
   } catch (e) {
-    return null;   // localStorage bloqueado (modo privado, cookies desativados)
+    return null;   // localStorage blocked (private mode, cookies disabled)
   }
 }
 
@@ -25,17 +25,18 @@ function storeTheme(theme) {
 
 function applyTheme(theme) {
   if (!ROOT) return;
-  // A marca do boot fica no <html> e vale só até aqui: mantê-la significaria
-  // duas fontes decidindo a mesma cor, e a do boot não muda ao alternar.
+  // The boot mark sits on <html> and only applies up to here: keeping it would
+  // mean two sources deciding the same colour, and the boot one does not
+  // change when toggling.
   //
-  // Só remove se estiver lá. `classList.remove` regrava o atributo mesmo sem a
-  // classe, e o <html> é observado logo abaixo: cada remoção virava uma nova
-  // mutação, que reaplicava o tema, que removia de novo — a página congelava
-  // com "Carregando…" e nada respondia a clique.
+  // Only removes it if it is there. `classList.remove` rewrites the attribute
+  // even without the class, and <html> is observed just below: each removal
+  // became a new mutation, which reapplied the theme, which removed it again —
+  // the page froze on "Loading…" and nothing answered clicks.
   const html = document.documentElement;
   if (html.classList.contains('selynt-boot-light')) html.classList.remove('selynt-boot-light');
   ROOT.classList.toggle('theme-light', theme === 'light');
-  // O backdrop de modais vive fora de .selynt-panel; mantém-se em sincronia.
+  // The modal backdrop lives outside .selynt-panel; keep it in sync.
   const backdrop = document.getElementById('selynt-modal-backdrop');
   if (backdrop) backdrop.classList.toggle('theme-light', theme === 'light');
 }
@@ -101,8 +102,9 @@ function applyDirectAdminTheme() {
 
   const chosen = storedTheme();
   const want = chosen ?? (isProbablyLight() ? 'light' : 'dark');
-  // Reaplicar o mesmo tema não muda nada na tela e só gera mutações para o
-  // observador; aplica quando muda, ou quando a marca do boot ainda está lá.
+  // Reapplying the same theme changes nothing on screen and only produces
+  // mutations for the observer; apply when it changes, or while the boot mark
+  // is still there.
   const bootMark = document.documentElement.classList.contains('selynt-boot-light');
   if (want !== currentTheme() || bootMark) applyTheme(want);
 }
@@ -110,8 +112,8 @@ function applyDirectAdminTheme() {
 if (ROOT) {
   applyDirectAdminTheme();
   try {
-    // Só faz sentido espelhar o DirectAdmin enquanto o usuário não escolheu:
-    // uma escolha explícita não deve ser desfeita por mudança na skin.
+    // Mirroring DirectAdmin only makes sense while the user has not chosen:
+    // an explicit choice must not be undone by a change in the skin.
     const obs = new MutationObserver(() => {
       if (!storedTheme()) applyDirectAdminTheme();
     });

@@ -1,7 +1,7 @@
-// Avisos e diálogos: toast, confirm e alert.
+// Notices and dialogs: toast, confirm and alert.
 //
-// Substituem os nativos do navegador, que não seguem o tema nem o idioma do
-// painel e travam a página enquanto abertos.
+// They replace the browser's own, which follow neither the panel's theme nor
+// its language and lock the page while open.
 
 import { t } from './i18n.min.js';
 import { getRoot } from './dom.min.js';
@@ -56,7 +56,7 @@ function ensureModal() {
   wrap = document.createElement('div');
   wrap.id = 'selynt-modal-backdrop';
   wrap.className = 'selynt-modal-backdrop';
-  // Copiar classe de tema do painel
+  // Copy the panel's theme class
   const panel = document.querySelector('.selynt-panel');
   if (panel && panel.classList.contains('theme-light')) wrap.classList.add('theme-light');
   wrap.style.display = 'none';
@@ -69,7 +69,7 @@ function ensureModal() {
         '<button type="button" class="btn-outline" id="selyntModalOk"></button>' +
       '</div>' +
     '</div>';
-  // Append ao body para evitar clipping por overflow:hidden em containers pai
+  // Appended to body to avoid clipping by overflow:hidden in parent containers
   document.body.appendChild(wrap);
   return wrap;
 }
@@ -122,25 +122,25 @@ export function confirm(opts) {
   });
 }
 
-// `text` é o caminho normal e escapa sozinho. `html` existe para o punhado de
-// diálogos que precisam de estrutura (uma lista com botões, por exemplo) e só
-// deve receber markup montado aqui no painel, nunca string vinda do usuário ou
-// do servidor sem passar por `esc`.
+// `text` is the normal path and escapes on its own. `html` exists for the
+// handful of dialogs that need structure (a list with buttons, for example)
+// and must only get markup built here in the panel, never a string from the
+// user or the server that did not go through `esc`.
 export function alert(opts) {
   opts = opts || {};
   const title = String(opts.title || t('common.warn'));
   const text = String(opts.text || '');
   const html = opts.html == null ? null : String(opts.html);
   const okText = String(opts.okText || t('common.ok'));
-  // Ação secundária opcional, no rodapé à esquerda do botão principal: é onde
-  // o usuário já procura os botões do diálogo.
+  // Optional secondary action, in the footer left of the main button: where
+  // users already look for the dialog's buttons.
   //
   //   { text, className, onClick, closes }
   //
-  // `closes: false` mantém o diálogo aberto — o caso de uma ação que muda o
-  // conteúdo em vez de encerrá-lo, como interromper uma execução e continuar
-  // lendo o log. Padrão é fechar, que é o comportamento esperado de um botão
-  // de rodapé.
+  // `closes: false` keeps the dialog open — for an action that changes the
+  // content instead of ending it, like stopping a job and reading on in the
+  // log. The default is to close, which is what a footer button is expected
+  // to do.
   let extra = opts.extra || null;
 
   const backdrop = ensureModal();
@@ -154,7 +154,7 @@ export function alert(opts) {
   else textEl.innerHTML = html;
   okBtn.textContent = okText;
 
-  function pintarExtra() {
+  function paintExtra() {
     if (!extra) {
       cancelBtn.style.display = 'none';
       return;
@@ -163,17 +163,17 @@ export function alert(opts) {
     cancelBtn.textContent = String(extra.text || '');
     cancelBtn.className = String(extra.className || 'btn-outline') + ' selynt-modal-extra';
   }
-  pintarExtra();
+  paintExtra();
 
   backdrop.style.display = 'flex';
   try { document.body.classList.add('selynt-modal-open'); } catch (e) {}
 
   const p = new Promise((resolve) => {
     function onExtra() {
-      const acao = extra;
-      if (!acao) return;
-      if (acao.closes !== false) cleanup();
-      try { acao.onClick(); } catch (e) {}
+      const act = extra;
+      if (!act) return;
+      if (act.closes !== false) cleanup();
+      try { act.onClick(); } catch (e) {}
     }
     function cleanup() {
       cancelBtn.removeEventListener('click', onExtra);
@@ -196,9 +196,9 @@ export function alert(opts) {
     try { okBtn.focus(); } catch (e) {}
   });
 
-  // Deixa o diálogo ser atualizado enquanto está aberto, sem que quem chamou
-  // precise procurar os elementos do modal pelo id.
-  p.setExtra = (nova) => { extra = nova || null; pintarExtra(); };
-  p.setHtml = (novo) => { textEl.innerHTML = String(novo); };
+  // Lets the dialog be updated while open, without the caller having to look
+  // up the modal's elements by id.
+  p.setExtra = (nova) => { extra = nova || null; paintExtra(); };
+  p.setHtml = (markup) => { textEl.innerHTML = String(markup); };
   return p;
 }

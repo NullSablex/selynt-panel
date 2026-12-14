@@ -1,8 +1,8 @@
 # Selynt Panel
 
-## Pacotes instalados
+## Installed packages
 
-#### Este arquivo lista todos os pacotes (dependências) usados e instalados neste projeto.
+#### This file lists every package (dependency) used and installed in this project.
 
 #
 

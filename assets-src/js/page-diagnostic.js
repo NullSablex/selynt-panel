@@ -1,6 +1,6 @@
-// Diagnóstico da instalação, como o binário o reporta.
+// The installation diagnostic, as the binary reports it.
 //
-// A página entrega os dados em `window.__SELYNT_DIAG`; o resto vive aqui.
+// The page hands over the data in `window.__SELYNT_DIAG`; the rest lives here.
 
 import { t } from './i18n.min.js';
 import { esc } from './ui.min.js';
@@ -26,20 +26,20 @@ btn.addEventListener('click',async()=>{
     return;
   }
 
-  // Agrupa por área para o relatório ser lido por seção, não como uma lista
-  // corrida de trinta linhas.
+  // Groups by area so the report reads by section, not as a running list of
+  // thirty lines.
   const groups={};
   for(const c of r.checks||[]) (groups[c.group]??=[]).push(c);
 
-  // O binário devolve a chave e, quando há, um valor; o texto vem do idioma
-  // ativo. Antes ele mandava a frase pronta, em inglês e cheia de detalhe
-  // interno ("setuid root", "diradmin", "CUSTOM.5 present").
+  // The binary returns the key and, when there is one, a value; the text comes
+  // from the active language. It used to send the finished sentence, in English
+  // and full of internal detail ("setuid root", "diradmin", "CUSTOM.5 present").
   out.innerHTML=Object.entries(groups).map(([g,items])=>
     `<div class="diag-group"><h3>${esc(t('diagnostic.group.'+g))}</h3>`+
     items.map(c=>{
       let vars={};
       if(c.arg!=null){
-        // Algumas chaves carregam dois números; o resto, um só.
+        // Some keys carry two numbers; the rest, one.
         if(c.key==='registered'){
           const [apps,accounts]=String(c.arg).split('|');
           vars={apps,accounts};

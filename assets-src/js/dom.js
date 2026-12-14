@@ -1,7 +1,7 @@
-// Acesso ao elemento raiz do painel.
+// Access to the panel's root element.
 //
-// Tudo do painel vive dentro de `.selynt-panel`; o resto da página é a skin do
-// DirectAdmin, que não é nossa para tocar.
+// Everything of the panel lives inside `.selynt-panel`; the rest of the page
+// is DirectAdmin's skin, which is not ours to touch.
 
 function getRoot() {
   return document.querySelector('.selynt-panel') || document.body;

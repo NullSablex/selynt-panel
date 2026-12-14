@@ -1,6 +1,6 @@
-// Visão geral do administrador: as aplicações de todas as contas.
+// The administrator's overview: every account's applications.
 //
-// A página entrega os dados em `window.__SELYNT_ADMIN`; o resto vive aqui.
+// The page hands over the data in `window.__SELYNT_ADMIN`; the rest lives here.
 
 import { t } from './i18n.min.js';
 import { esc, fmtBytes, statusBadge, typeLabel } from './ui.min.js';
@@ -24,7 +24,7 @@ function uptime(ts){
   }
   return p.join(t('time.connector'));
 }
-// Ícone em caixa, com a cor do runtime — mesmo componente dos cards.
+// Boxed icon, in the runtime's colour — the same component as the cards.
 function appIcon(ty){
   const map={node:['app-icon-node','fa-brands fa-node-js'],
              binary:['app-icon-binary','fa-solid fa-gears']};
@@ -37,13 +37,13 @@ function typeIcon(ty){
   if(ty==='binary') return '<i class="fa-solid fa-gears"></i>';
   return '<i class="fa-solid fa-cube"></i>';
 }
-// CPU é contador acumulado: a taxa sai do delta entre dois refreshes da
-// tabela (15s), sem custo extra de requisição.
+// CPU is a cumulative counter: the rate comes from the delta between two table
+// refreshes (15s), with no extra request.
 const cpuPrev={};
 
-// ─── Filtro e paginação ─────────────────────────────────────────────────
-// Mesmo padrão do painel do usuário: os cards são o filtro, e a lista é
-// paginada no cliente — `admin list` já traz tudo numa requisição.
+// ─── Filter and pagination ──────────────────────────────────────────────
+// Same pattern as the user panel: the cards are the filter, and the list is
+// paginated on the client — `admin list` already brings everything in one request.
 const PER_PAGE=15;
 let page=1, statusFilter='all', allApps=[];
 try{
@@ -62,7 +62,7 @@ function markFilterCards(){
 }
 
 function setFilter(status){
-  // Clicar no card já ativo desmarca, voltando para todas.
+  // Clicking the already active card deselects it, going back to all.
   statusFilter=(statusFilter===status&&status!=='all')?'all':status;
   page=1;
   try{localStorage.setItem('selynt.adminFilter',statusFilter);}catch(e){}
@@ -71,7 +71,7 @@ function setFilter(status){
   load();
 }
 
-// Janela deslizante com elipse quando há muitas páginas.
+// Sliding window with an ellipsis when there are many pages.
 function pageWindow(cur,total){
   if(total<=7)return Array.from({length:total},(_,i)=>i+1);
   const out=[1];
@@ -151,7 +151,7 @@ async function load(){
     return;
   }
 
-  // A tabela mostra a página atual do filtro; os cards seguem contando tudo.
+  // The table shows the filter's current page; the cards keep counting everything.
   const filtered=applyFilter(apps);
   const pages=Math.max(1,Math.ceil(filtered.length/PER_PAGE));
   if(page>pages)page=pages;
@@ -165,8 +165,8 @@ async function load(){
     lastTableSig=tableSignature(apps);
     return;
   }
-  // Só remonta a tabela quando algo estrutural muda; caso contrário atualiza
-  // apenas as células de CPU e memória, para não piscar a cada 15s.
+  // Only rebuilds the table when something structural changes; otherwise it
+  // updates just the CPU and memory cells, so it does not flicker every 15s.
   const sig=tableSignature(slice);
   if(sig===lastTableSig&&document.querySelector('#sly-table tbody')){
     slice.forEach(a=>{

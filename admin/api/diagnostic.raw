@@ -6,9 +6,9 @@ require_once dirname(__DIR__, 2) . '/lib/common.php';
 
 selynt_require_post();
 
-// O diagnóstico lê templates do DirectAdmin, config do OpenLiteSpeed e o state
-// dir — tudo fora do alcance do usuário do CGI. Precisa do binário, que sobe a
-// root no prelude; chamar o script daqui direto não leria metade das coisas.
+// The diagnostic reads DirectAdmin templates, OpenLiteSpeed config and the
+// state dir — all out of reach of the CGI user. It needs the binary, which
+// rises to root in the prelude; calling a script from here would read half.
 $res = selynt_run(['admin', 'diagnose']);
 
 if (!($res['ok'] ?? false) && trim((string)($res['message'] ?? '')) === '') {

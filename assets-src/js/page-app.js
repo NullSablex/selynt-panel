@@ -1,7 +1,7 @@
-// Página de uma aplicação: estado, estatísticas, logs e as ações do usuário.
+// An application's page: state, stats, logs and the user's actions.
 //
-// A página entrega o nome da aplicação e o caminho da API em
-// `window.__SELYNT_APP`; tudo o mais vive aqui.
+// The page hands over the application name and the API path in
+// `window.__SELYNT_APP`; everything else lives here.
 
 import { t } from './i18n.min.js';
 import { toast, confirm as slyConfirm, alert as slyAlert } from './notify.min.js';
@@ -10,13 +10,13 @@ import { esc, failureOf, fmtMB, removeApp, statusBadge, typeLabel, tsUnsupported
 const { name: NAME, apiBase: API } = window.__SELYNT_APP ?? {};
 
 let activeTab='out',nodeVersions=[],appRunning=false;
-let appAtual=null;   // last app record from apps.raw, read by the run dialog
-// Estado das dependências, módulos nativos e preset npm, vindos do `scripts`.
-// Alimentam a linha "Dependências" e o aviso de recompilação na troca de versão.
+let currentApp=null;   // last app record from apps.raw, read by the run dialog
+// Dependency state, native modules and npm preset, from `scripts`. They feed
+// the "Dependencies" row and the rebuild warning on a version switch.
 let infoDeps=null;
 async function loadDeps(){
   const r=await fetch(`${API}/scripts.raw?name=${encodeURIComponent(NAME)}`).then(x=>x.json()).catch(()=>null);
-  infoDeps=r&&r.ok?{deps:r.deps||'unknown',nativos:r.native_packages||[],policy:r.policy||{}}:null;
+  infoDeps=r&&r.ok?{deps:r.deps||'unknown',natives:r.native_packages||[],policy:r.policy||{}}:null;
 }
 
 await fetch(`${API}/nodes.raw`).then(r=>r.json()).then(r=>{if(r&&r.ok)nodeVersions=r.versions||[];}).catch(()=>{});
@@ -36,8 +36,8 @@ function tab(tg){
 }
 window.tab=tab;
 
-// Busca os limites em vigor. Precede loadStatus, que desenha a linha usando
-// `memPinned`/`memMax`.
+// Fetches the limits in force. Runs before loadStatus, which draws the row
+// using `memPinned`/`memMax`.
 async function loadStats(){
   const r=await fetch(`${API}/stats.raw?name=${encodeURIComponent(NAME)}`)
     .then(r=>r.json()).catch(()=>null);
@@ -53,7 +53,7 @@ async function loadStatus(){
   const a=(r.apps||[]).find(a=>a.name===NAME);if(!a)return;
   const run=a.status==='RUNNING';
   appRunning=run;
-  appAtual=a;
+  currentApp=a;
 
   const ic=iconFor(a.type);
   document.getElementById('app-icon').innerHTML=`<i class="${ic.icon}${ic.cls?' '+ic.cls:''}"></i>`;
@@ -64,12 +64,12 @@ async function loadStatus(){
   bdg.className='badge '+(run?'badge-online':'badge-offline');
   bdg.title=sb.title;
 
-  // Caiu ou não subiu sem ninguém pedir: diz o motivo e o que fazer, em vez
-  // de mostrar só "parado".
+  // Went down or did not come up without anyone asking: say why and what to
+  // do, instead of showing just "stopped".
   const f=failureOf(a);
   document.getElementById('app-alert').innerHTML=f
     ?'<div class="nv-warn"><i class="fa-solid fa-triangle-exclamation"></i><span>'+
-      esc(f.texto)+(f.quando?' '+esc(f.quando):'')+' '+esc(t('app.fail.hint'))+'</span></div>'
+      esc(f.text)+(f.quando?' '+esc(f.quando):'')+' '+esc(t('app.fail.hint'))+'</span></div>'
     :'';
 
   const rows=[
@@ -83,9 +83,9 @@ async function loadStatus(){
     const configured=!!a.node_version;
     const missing=configured&&!nv;
     // With no runtime configured, prefer the fallback entry's label — it carries
-    // the actual system version ("25.9.0 (padrão)") instead of a bare "default".
+    // the actual system version ("25.9.0 (default)") instead of a bare "default".
     const sysDefault=nodeVersions.find(v=>!v.path);
-    // Sem versão configurada, o app roda no Node padrão do sistema.
+    // With no version configured, the app runs on the system's default Node.
     const verEmUso=nv?nv.version:(!configured&&sysDefault?sysDefault.version:'');
     const label=nv?nv.label
       :(configured?t('app.nv.configured_missing'):(sysDefault?sysDefault.label:t('app.nv.default')));
@@ -99,7 +99,7 @@ async function loadStatus(){
       const opts=selectable.map(v=>`<option value="${esc(v.path)}"${v.path===a.node_version?' selected':''}>${esc(v.label)}</option>`).join('');
       const warn=(missing?`<div class="nv-warn"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(t('app.nv.warn_missing'))}</div>`:'')+
         `<div class="nv-warn" id="rb-warn" style="display:none"><i class="fa-solid fa-triangle-exclamation"></i> <span id="rb-warn-text"></span></div>`+
-        `<div class="nv-warn" id="ts-warn" style="display:${tsUnsupported(a.entry,verEmUso)?'':'none'}"><i class="fa-solid fa-triangle-exclamation"></i> <span id="ts-warn-text">${esc(textoTs(a.entry,verEmUso))}</span></div>`;
+        `<div class="nv-warn" id="ts-warn" style="display:${tsUnsupported(a.entry,verEmUso)?'':'none'}"><i class="fa-solid fa-triangle-exclamation"></i> <span id="ts-warn-text">${esc(tsText(a.entry,verEmUso))}</span></div>`;
       const tip=run?t('app.nv.tooltip_running'):t('app.nv.tooltip_stopped');
       // `is-dirty` up front when nothing is configured yet: picking any version
       // is a real change, so the confirm button must be usable right away.
@@ -109,9 +109,9 @@ async function loadStatus(){
       rows.push(['fa-brands fa-node-js',t('app.field.node'),esc(label)]);
     }
   }
-  // A pasta node_modules fica dentro da aplicação, à vista do cliente por FTP.
-  // A linha diz o estado e que é o painel quem a gera — apagá-la por engano
-  // deixa a aplicação sem iniciar.
+  // The node_modules folder sits inside the application, visible to the
+  // customer over FTP. The row says its state and that the panel generates it
+  // — deleting it by mistake leaves the application unable to start.
   if(a.type==='node'&&infoDeps&&infoDeps.deps!=='unknown'){
     rows.push(['fa-solid fa-cubes',t('app.field.deps'),
       `${esc(t('app.deps.'+infoDeps.deps))}<div class="text-muted">${esc(t('app.deps.folder_hint'))}</div>`]);
@@ -119,11 +119,11 @@ async function loadStatus(){
   rows.push(['fa-solid fa-memory',t('app.field.memlimit'),memLimitControl()]);
   if(run&&a.started_at) rows.push(['fa-solid fa-clock',t('app.field.uptime'),uptime(a.started_at, 'long')]);
   rows.push(['fa-solid fa-calendar',t('app.field.created'),a.created_at?new Date(a.created_at*1000).toLocaleString():t('app.log.dash')]);
-  // O refresh periódico não pode apagar uma edição em andamento: se o controle
-  // de limite está sujo ou com foco, guardamos o *nó* e o recolocamos depois.
-  // Guardar `outerHTML` não bastaria: o valor escolhido num <select> e o texto
-  // digitado num <input> vivem no DOM, não nos atributos, então a marcação
-  // serializada traria de volta o estado antigo.
+  // The periodic refresh must not wipe an edit in progress: if the limit
+  // control is dirty or focused, we keep the *node* and put it back afterwards.
+  // Keeping `outerHTML` would not do: the value chosen in a <select> and the
+  // text typed in an <input> live in the DOM, not in the attributes, so the
+  // serialized markup would bring back the old state.
   const memBox=document.getElementById('mem-control');
   const editing=memBox&&(memBox.classList.contains('is-dirty')||memBox.contains(document.activeElement));
   const keep=editing?memBox:null;
@@ -134,7 +134,7 @@ async function loadStatus(){
     `<div class="stat-row"><span class="stat-label"><i class="${ic}"></i> ${lbl}</span><span class="stat-value">${val}</span></div>`
   ).join('');
 
-  // Recoloca o nó preservado, com a escolha e o texto que o usuário fez.
+  // Puts back the preserved node, with the user's choice and text.
   if(keep){
     const fresh=document.getElementById('mem-control');
     if(fresh){
@@ -173,8 +173,8 @@ async function act(a){
   if(r.ok){
     toast('success',t('apps.confirm.success',{action_done:actionDone}));
   } else {
-    const conhecido={typescript_unsupported:'app.ts.start_refused'}[r.error];
-    toast('error',conhecido?t(conhecido):(r.message||r.error||t('errors.action_failed')));
+    const known={typescript_unsupported:'app.ts.start_refused'}[r.error];
+    toast('error',known?t(known):(r.message||r.error||t('errors.action_failed')));
   }
   loadStatus();
 }
@@ -185,28 +185,29 @@ async function callAction(action,extra){
   return fetch(`${API}/action.raw?${p}`,{method:'POST'}).then(r=>r.json()).catch(()=>({ok:false}));
 }
 
-// ─── Limite de memória ──────────────────────────────────────────────────
-// "Auto" deixa o app crescer conforme a folga da conta; um valor fixo é um teto
-// rígido — o usuário só pode reduzir, nunca pedir mais do que a conta permite.
+// ─── Memory limit ────────────────────────────────────────────────────────
+// "Auto" lets the app grow with the account's headroom; a fixed value is a
+// hard ceiling — the user can only lower it, never ask for more than the
+// account allows.
 const MEM_PRESETS=[0,128,256,512,1024,2048];
-let memPinned=null;      // bytes definidos pelo usuário, ou null
+let memPinned=null;      // bytes set by the user, or null
 let memMax=null;         // teto efetivo em vigor
-let memUsed=null;        // consumo atual
+let memUsed=null;        // current usage
 
 function memLimitControl(){
   const cur=memPinned?Math.round(memPinned/1048576):0;
-  // Um valor fora dos atalhos (definido à mão) aparece como "Personalizado".
+  // A value outside the shortcuts (set by hand) shows as "Custom".
   const isCustom=cur>0&&!MEM_PRESETS.includes(cur);
   const opts=MEM_PRESETS.map(mb=>{
     const label=mb===0?t('app.mem.auto'):fmtMB(mb*1048576);
     return`<option value="${mb}"${!isCustom&&mb===cur?' selected':''}>${esc(label)}</option>`;
   }).join('')+`<option value="custom"${isCustom?' selected':''}>${esc(t('app.mem.custom'))}</option>`;
 
-  // Campo manual: aparece só quando "Personalizado" está escolhido.
+  // Manual field: only shown when "Custom" is selected.
   const box=`<input type="number" id="mem-input" class="inline-input" min="16" step="16"`+
     ` value="${isCustom?cur:''}" placeholder="MB" oninput="markMemDirty()"`+
     `${isCustom?'':' hidden'}>`;
-  // Consumo atual sobre o teto — o mesmo indicador dos cards da listagem.
+  // Current usage over the ceiling — the same indicator as the list cards.
   const pct=(memUsed!=null&&memMax)?Math.min(100,memUsed/memMax*100):null;
   const usage=pct===null?'':
     `<div class="mem-usage">`+
@@ -215,8 +216,8 @@ function memLimitControl(){
       `<span style="width:${pct}%"></span></div>`+
     `</div>`;
 
-  // Uso e barra acima do select: dizem o consumo e o teto de uma vez, e ficam
-  // livres do dropdown, que ao abrir cobriria o que estivesse abaixo dele.
+  // Usage and bar above the select: they show consumption and ceiling at once,
+  // and stay clear of the dropdown, which when open would cover what is below.
   return`<span class="mem-field" id="mem-control" data-current="${cur}">`+
     usage+
     `<span class="mem-row">`+
@@ -227,7 +228,7 @@ function memLimitControl(){
     `</span>`;
 }
 
-// Valor escolhido, em MB. `null` quando "Personalizado" está vazio ou inválido.
+// Chosen value, in MB. `null` when "Custom" is empty or invalid.
 function memChosenMb(){
   const sel=document.getElementById('mem-select');
   if(!sel)return null;
@@ -252,9 +253,9 @@ function markMemDirty(){
   if(!box||!sel)return;
   const cur=parseInt(box.getAttribute('data-current'),10)||0;
   const chosen=memChosenMb();
-  // "Personalizado" com o campo ainda vazio conta como edição em andamento:
-  // sem isso o refresh redesenharia a linha e descartaria a escolha antes de o
-  // usuário terminar de digitar.
+  // "Custom" with the field still empty counts as an edit in progress:
+  // without this the refresh would redraw the row and discard the choice
+  // before the user finished typing.
   const dirty=sel.value==='custom'
     ? (chosen===null||chosen!==cur)
     : (chosen!==null&&chosen!==cur);
@@ -268,7 +269,7 @@ async function changeMemLimit(){
     toast('error',t('errors.invalid_memory_max'));
     return;
   }
-  // O binário recusa abaixo de 16 MB; avisar aqui evita uma ida ao servidor.
+  // The binary refuses below 16 MB; warning here saves a trip to the server.
   if(mb!==0&&mb<16){
     toast('error',t('app.mem.too_small'));
     return;
@@ -279,29 +280,29 @@ async function changeMemLimit(){
     toast('error',r.message||r.error||t('errors.generic'));
     return;
   }
-  // O limite vale de imediato — não há reinício a pedir.
+  // The limit applies at once — there is no restart to ask for.
   toast('success',t('app.mem.applied'));
 
-  // A edição terminou: limpar o estado sujo libera o redesenho, que de outro
-  // modo preservaria o controle antigo e esconderia o valor recém-salvo.
+  // The edit is over: clearing the dirty state lets the redraw happen, which
+  // would otherwise keep the old control and hide the value just saved.
   const box=document.getElementById('mem-control');
   if(box)box.classList.remove('is-dirty');
   if(document.activeElement&&box&&box.contains(document.activeElement)){
     document.activeElement.blur();
   }
 
-  // `await` aqui é o que faz a linha mostrar o novo limite: sem ele o redesenho
-  // aconteceria antes de `memPinned`/`memMax` chegarem.
+  // `await` here is what makes the row show the new limit: without it the
+  // redraw would happen before `memPinned`/`memMax` arrive.
   await loadStats();
   await loadStatus();
 }
 window.changeMemLimit=changeMemLimit;
 
-// Campo do arquivo de entrada, com o mesmo desenho do seletor de versão: o
-// botão de confirmar só acende quando há algo a aplicar.
-function entryControl(atual){
-  return `<span class="nv-control" id="entry-control" data-current="${esc(atual)}">`+
-    `<input type="text" id="entry-input" class="inline-input" value="${esc(atual)}" `+
+// Entry file field, with the same design as the version picker: the confirm
+// button only lights up when there is something to apply.
+function entryControl(cur){
+  return `<span class="nv-control" id="entry-control" data-current="${esc(cur)}">`+
+    `<input type="text" id="entry-input" class="inline-input" value="${esc(cur)}" `+
     `spellcheck="false" autocapitalize="off" oninput="markEntryDirty()">`+
     `<button class="btn-xs btn-soft" onclick="changeEntry()" title="${esc(t('app.entry.apply'))}">`+
     `<i class="fa-solid fa-check"></i></button></span>`;
@@ -315,8 +316,8 @@ function markEntryDirty(){
 }
 window.markEntryDirty=markEntryDirty;
 
-// A troca vale a partir do próximo start: o processo em execução continua com o
-// arquivo antigo, e dizer isso evita o usuário achar que não funcionou.
+// The change applies from the next start: the running process keeps the old
+// file, and saying so keeps the user from thinking it did not work.
 async function changeEntry(){
   const el=document.getElementById('entry-input');
   if(!el)return;
@@ -329,9 +330,9 @@ async function changeEntry(){
     .then(x=>x.json()).catch(()=>null);
 
   if(!r||!r.ok){
-    const conhecido={entry_not_found:'app.entry.err_missing',
+    const known={entry_not_found:'app.entry.err_missing',
                      invalid_entry:'app.entry.err_invalid'}[r&&r.error];
-    toast('error',conhecido?t(conhecido):((r&&r.message)||t('errors.network')));
+    toast('error',known?t(known):((r&&r.message)||t('errors.network')));
     return;
   }
   toast('success',r.restart_required?t('app.entry.saved_restart'):t('app.entry.saved'));
@@ -402,30 +403,30 @@ function markNvDirty(){
   if(!sel||!box)return;
   const current=box.getAttribute('data-current')||'';
   box.classList.toggle('is-dirty',sel.value!==current);
-  // Módulo nativo compilado para uma versão não carrega em outra: avisa o que
-  // a troca vai fazer, ou que não vai conseguir.
+  // A native module built for one version does not load in another: warn what
+  // the switch will do, or that it will not manage to.
   const rb=document.getElementById('rb-warn');
   if(rb){
-    const nativos=(infoDeps&&infoDeps.nativos)||[];
-    const muda=sel.value!==current&&nativos.length>0;
+    const natives=(infoDeps&&infoDeps.natives)||[];
+    const muda=sel.value!==current&&natives.length>0;
     rb.style.display=muda?'':'none';
     if(muda){
-      const bloqueado=infoDeps.policy&&infoDeps.policy.ignore_scripts;
-      document.getElementById('rb-warn-text').textContent=t(bloqueado?'app.rebuild.blocked':'app.rebuild.will',{pkgs:nativos.join(', ')});
+      const blocked=infoDeps.policy&&infoDeps.policy.ignore_scripts;
+      document.getElementById('rb-warn-text').textContent=t(blocked?'app.rebuild.blocked':'app.rebuild.will',{pkgs:natives.join(', ')});
     }
   }
-  // Avisa ao escolher, antes de aplicar: o core recusaria o start depois.
+  // Warns on choosing, before applying: the core would refuse the start later.
   const nv=nodeVersions.find(v=>v.path===sel.value);
   const entry=(document.getElementById('entry-control')||{getAttribute:()=>''}).getAttribute('data-current');
   const w=document.getElementById('ts-warn');
   if(w){
     const ruim=tsUnsupported(entry,nv&&nv.version);
     w.style.display=ruim?'':'none';
-    if(ruim)document.getElementById('ts-warn-text').textContent=textoTs(entry,nv.version);
+    if(ruim)document.getElementById('ts-warn-text').textContent=tsText(entry,nv.version);
   }
 }
 
-function textoTs(entry,version){
+function tsText(entry,version){
   return t('app.ts.unsupported',{v:String(version||'').replace(/^v/,''),entry:String(entry||'')});
 }
 window.markNvDirty=markNvDirty;
@@ -460,13 +461,13 @@ async function changeNodeVersion(){
     loadStatus();return;
   }
 
-  // Recompila os módulos nativos para a versão nova antes de religar: com o
-  // addon da versão anterior, a aplicação não inicia.
-  const nativos=(infoDeps&&infoDeps.nativos)||[];
-  if(nativos.length){
+  // Rebuilds the native modules for the new version before starting again:
+  // with the previous version's addon, the application does not start.
+  const natives=(infoDeps&&infoDeps.natives)||[];
+  if(natives.length){
     if(infoDeps.policy&&infoDeps.policy.ignore_scripts){
-      toast('warning',t('app.rebuild.blocked',{pkgs:nativos.join(', ')}));
-    } else if(!(await rodarRebuild())){
+      toast('warning',t('app.rebuild.blocked',{pkgs:natives.join(', ')}));
+    } else if(!(await runRebuild())){
       toast('error',t('app.rebuild.failed'));
       loadDeps().then(loadStatus);return;
     }
@@ -495,119 +496,110 @@ async function loadLog(tg){
   const box=document.getElementById('log-'+tg);
   const r=await fetch(`${API}/logs.raw?name=${encodeURIComponent(NAME)}&type=${tg}&lines=100`).then(r=>r.json()).catch(()=>null);
   if(!r)return;
-  // Sem linhas pode ser "parado" (não há saída ao vivo) ou "rodando e calado".
+  // No lines can mean "stopped" (no live output) or "running and quiet".
   const empty=appRunning?t('app.log.empty'):t('app.log.stopped');
   box.textContent=r.ok?(r.lines||[]).join('\n')||empty:t('app.log.error',{msg:r.message||r.error||''});
   box.scrollTop=box.scrollHeight;
 }
 window.loadLog=loadLog;
 
-// Os limites vêm antes do primeiro desenho; depois acompanham o mesmo ciclo.
+// Limits come before the first draw; afterwards they follow the same cycle.
 Promise.all([loadStats(),loadDeps()]).then(loadStatus);
 setInterval(()=>loadStats().then(loadStatus),8000);
 loadLog('out');
 setInterval(()=>loadLog(activeTab),5000);
 
-// Scripts do package.json — PROTÓTIPO DE UI.
-//
-// A lista vem do binário, mas a execução aqui é simulada em JavaScript: serve
-// para desenhar o progresso, o log e os desfechos antes de existir o job no
-// core. Por ser só JS, recarregar a página perde tudo — na versão real o job
-// vive no servidor e a página apenas consulta, então recarregar reencontra a
-// execução em andamento.
-// Execuções npm da aplicação. O comando roda no servidor, desprendido da
-// requisição: fechar a página não o interrompe, e reabrir reencontra o estado.
+// An application's jobs (npm and binary commands). The command runs on the
+// server, detached from the request: closing the page does not interrupt it,
+// and reopening finds its state again.
 const JOB_POLL_MS = 2000;
 
-let jobAtivo = null;
-let dialogoJob = null;   // diálogo aberto do job, para trocar a ação do rodapé
-// Jobs desta sessão: o que roda e os que terminaram. Fechar a tela não pode
-// significar perder o resultado — é o que falta no CloudLinux, onde a execução
-// some com a página. Na versão real virá do servidor; aqui vive enquanto a
-// página não recarrega.
+let activeJob = null;
+let jobDialog = null;   // open job dialog, to swap the footer action
+// This session's jobs: the running one and those that finished. Closing the
+// dialog must not mean losing the result. The server keeps the last job of the
+// app; this list lives until the page reloads.
 const jobs = [];
 
-// Um job encerrado permanece na lista: é registro de algo que rodou de fato, e
-// fazê-lo sumir sozinho apagaria a única evidência do que aconteceu. Sai quando
-// o usuário limpa.
+// A finished job stays on the list: it is a record of something that really
+// ran, and making it vanish by itself would erase the only evidence of what
+// happened. It goes when the user clears it.
 
-// Um passo do job. `estado` é o que a UI precisa saber: em execução, sucesso,
-// falha ou cancelado — no CloudLinux é justamente isso que falta e deixa o
-// usuário sem saber se rodou.
+// One job step. `estado` is what the UI needs to know: running, success,
+// failure or cancelled — exactly what is missing elsewhere and leaves users
+// not knowing whether it ran.
 function jobHtml(j) {
-  // Sem progresso real, a barra vira indeterminada: o npm não informa quanto
-  // falta, e uma barra que avança sozinha mentiria sobre o andamento.
-  const indeterminado = j.progresso === null;
-  const pct = indeterminado ? 100 : Math.min(100, Math.round(j.progresso));
-  const icone = { rodando: 'fa-spinner fa-spin', ok: 'fa-circle-check',
+  // Without real progress the bar is indeterminate: npm does not say how much
+  // is left, and a bar advancing on its own would lie about the progress.
+  const indeterminate = j.progress === null;
+  const pct = indeterminate ? 100 : Math.min(100, Math.round(j.progress));
+  const icon = { running: 'fa-spinner fa-spin', ok: 'fa-circle-check',
                   erro: 'fa-circle-xmark', parado: 'fa-ban',
-                  timeout: 'fa-hourglass-end', interrompido: 'fa-circle-exclamation' }[j.estado];
-  const cor = { rodando: '', ok: 'job-ok', erro: 'job-erro', parado: 'job-parado',
-                timeout: 'job-erro', interrompido: 'job-erro' }[j.estado];
-  const rotulo = { rodando: t('app.job.running'), ok: t('app.job.done'),
+                  timeout: 'fa-hourglass-end', interrupted: 'fa-circle-exclamation' }[j.state];
+  const tone = { running: '', ok: 'job-ok', erro: 'job-error', parado: 'job-stopped',
+                timeout: 'job-error', interrupted: 'job-error' }[j.state];
+  const label = { running: t('app.job.running'), ok: t('app.job.done'),
                    erro: t('app.job.failed'), parado: t('app.job.stopped'),
-                   timeout: t('app.job.timeout'), interrompido: t('app.job.interrupted') }[j.estado];
+                   timeout: t('app.job.timeout'), interrupted: t('app.job.interrupted') }[j.state];
 
   return '<div class="job-head">' +
-      '<span class="job-cmd"><i class="fa-solid ' + icone + '"></i> ' + esc(j.cmd) + '</span>' +
-      '<span class="job-state ' + cor + '">' + esc(rotulo) + '</span>' +
+      '<span class="job-cmd"><i class="fa-solid ' + icon + '"></i> ' + esc(j.cmd) + '</span>' +
+      '<span class="job-state ' + tone + '">' + esc(label) + '</span>' +
     '</div>' +
-    '<div class="job-bar"><div class="job-bar-fill ' + cor +
-      (indeterminado ? ' job-bar-indet' : '') + '" style="width:' + pct + '%"></div></div>' +
+    '<div class="job-bar"><div class="job-bar-fill ' + tone +
+      (indeterminate ? ' job-bar-indet' : '') + '" style="width:' + pct + '%"></div></div>' +
     '<div class="job-meta">' +
-      '<span>' + esc(t('app.job.elapsed', { s: String(Math.max(0, j.segundos)) })) + '</span>' +
+      '<span>' + esc(t('app.job.elapsed', { s: String(Math.max(0, j.seconds)) })) + '</span>' +
     '</div>' +
-    avisoBuildNativo(j) + avisoParada(j) +
+    nativeBuildNotice(j) + stopNotice(j) +
     '<pre class="job-log" id="job-log">' + esc(j.log.join('\n')) + '</pre>';
 }
 
-// Por que o job terminou sem ser pelo próprio comando: o servidor parou porque
-// ele abriu porta de fora, ou o processo morreu sem registrar o desfecho.
-function avisoParada(j) {
-  const chave = j.motivo_parada === 'network_port_forbidden' ? 'app.job.port_forbidden'
-    : (j.estado === 'interrompido' ? 'app.job.interrupted_hint' : null);
-  if (!chave) return '';
-  return '<div class="deps-box deps-atencao"><span class="deps-info">' +
-    '<i class="fa-solid fa-triangle-exclamation"></i><span>' + esc(t(chave)) +
+// Why the job ended other than by the command itself: the server stopped it
+// because it opened an external port, or the process died without recording
+// its outcome.
+function stopNotice(j) {
+  const key = j.stop_reason === 'network_port_forbidden' ? 'app.job.port_forbidden'
+    : (j.state === 'interrupted' ? 'app.job.interrupted_hint' : null);
+  if (!key) return '';
+  return '<div class="deps-box deps-warn"><span class="deps-info">' +
+    '<i class="fa-solid fa-triangle-exclamation"></i><span>' + esc(t(key)) +
     '</span></span></div>';
 }
 
-// Pacote que compila código nativo instala "com sucesso" sem o script de
-// instalação e só quebra no start, com um erro do Node que não diz a causa. O
-// servidor aponta quais ficaram sem compilar e por quê — e o caminho muda com
-// o motivo: o admin bloqueou os scripts, ou o npm exige que o projeto os
-// aprove no package.json.
-function avisoBuildNativo(j) {
-  if (j.estado !== 'ok' || !j.pulados.length) return '';
-  const chave = j.motivo === 'not_approved'
+// A package that compiles native code installs "successfully" without the
+// install script and only breaks at start, with a Node error that does not
+// say why. The server points out which ones were left unbuilt and why — and
+// the way out depends on the reason: the admin blocked the scripts, or npm
+// requires the project to approve them in package.json.
+function nativeBuildNotice(j) {
+  if (j.state !== 'ok' || !j.skipped.length) return '';
+  const key = j.reason === 'not_approved'
     ? 'app.job.native_not_approved' : 'app.job.native_skipped';
-  return '<div class="deps-box deps-atencao"><span class="deps-info">' +
+  return '<div class="deps-box deps-warn"><span class="deps-info">' +
     '<i class="fa-solid fa-triangle-exclamation"></i><span>' +
-    esc(t(chave, {
-      pkgs: j.pulados.join(', '),
-      exemplo: '"allowScripts": {' + j.pulados.map((n) => '"' + n + '": true').join(', ') + '}',
+    esc(t(key, {
+      pkgs: j.skipped.join(', '),
+      exemplo: '"allowScripts": {' + j.skipped.map((n) => '"' + n + '": true').join(', ') + '}',
     })) +
     '</span></span></div>';
 }
 
-// A ação do job vive no rodapé do diálogo, na mesma linha do "Fechar" e à
-// esquerda dele. É o mesmo lugar durante e depois da execução — só muda o
-// botão: interromper enquanto roda, voltar quando termina.
-// Ação do job no rodapé, à esquerda do "Fechar". Interromper não encerra o
-// diálogo (`closes: false`): quem interrompe quer ler o log para saber onde
-// parou. Voltar troca de diálogo, então fecha este.
-function acaoDoJob(j) {
-  // Interromper é o Ctrl+C do terminal: o servidor manda SIGINT ao grupo de
-  // processos, dando ao npm a chance de encerrar sem deixar node_modules pela
-  // metade. Não fecha o diálogo — quem interrompe quer ler onde parou.
-  return j.estado === 'rodando'
+// The job action lives in the dialog footer, left of "Close". Stopping does
+// not close the dialog (`closes: false`): whoever stops it wants to read the
+// log to see where it stopped. Back switches dialogs, so it closes this one.
+function jobAction(j) {
+  // Stopping is the terminal's Ctrl+C: the server sends SIGINT to the process
+  // group, giving npm the chance to exit without leaving node_modules half
+  // done. It does not close the dialog — whoever stops wants to read where.
+  return j.state === 'running'
     ? { text: t('app.job.stop'), className: 'btn-xs btn-danger',
-        closes: false, onClick: pararJob }
+        closes: false, onClick: stopJob }
     : { text: t('app.job.back'), className: 'btn-xs btn-soft',
-        onClick: voltarScripts };
+        onClick: backToRunDialog };
 }
 
-async function pararJob() {
+async function stopJob() {
   const p = new URLSearchParams({ name: NAME, action: 'stop' });
   const r = await fetch(`${API}/job.raw?${p}`, { method: 'POST' })
     .then((x) => x.json()).catch(() => null);
@@ -615,34 +607,34 @@ async function pararJob() {
     toast('error', (r && r.message) || t('errors.network'));
     return;
   }
-  acompanhar();
+  followJob();
 }
-window.pararJob = pararJob;
+window.stopJob = stopJob;
 
-function pintarJob() {
-  // Sem diálogo aberto o job continua avançando, apenas não há o que desenhar.
-  if (!dialogoJob || !jobAtivo) return;
-  dialogoJob.setHtml(jobHtml(jobAtivo));
-  // Ao terminar, "Interromper" vira "Voltar" sem sair do lugar.
-  dialogoJob.setExtra(acaoDoJob(jobAtivo));
+function paintJob() {
+  // With no dialog open the job keeps going; there is just nothing to draw.
+  if (!jobDialog || !activeJob) return;
+  jobDialog.setHtml(jobHtml(activeJob));
+  // When it ends, "Stop" becomes "Back" in the same place.
+  jobDialog.setExtra(jobAction(activeJob));
 
   const log = document.getElementById('job-log');
-  if (log) log.scrollTop = log.scrollHeight;   // acompanha a saída
+  if (log) log.scrollTop = log.scrollHeight;   // follow the output
 }
 
-// Dispara o comando e passa a acompanhar. O servidor responde assim que o job
-// começa, não quando termina — um install grande passa do timeout do CGI.
-// Roda o `npm rebuild` como job, mostra o andamento e espera o fim.
-async function rodarRebuild(){
+// Runs `npm rebuild` as a job, shows its progress and waits for the end. The
+// server answers as soon as the job starts, not when it ends — a large
+// install outlasts the CGI timeout.
+async function runRebuild(){
   const p=new URLSearchParams({name:NAME,command:'rebuild'});
   const r=await fetch(`${API}/job.raw?${p}`,{method:'POST'}).then(x=>x.json()).catch(()=>null);
   if(!r||!r.ok){
-    const conhecido={rebuild_needs_scripts:'app.rebuild.blocked',command_disabled:'app.job.err_disabled'}[r&&r.error];
-    toast('error',conhecido?t(conhecido,{pkgs:((infoDeps&&infoDeps.nativos)||[]).join(', ')}):((r&&r.message)||t('errors.network')));
+    const known={rebuild_needs_scripts:'app.rebuild.blocked',command_disabled:'app.job.err_disabled'}[r&&r.error];
+    toast('error',known?t(known,{pkgs:((infoDeps&&infoDeps.natives)||[]).join(', ')}):((r&&r.message)||t('errors.network')));
     return false;
   }
-  abrirJob();
-  acompanhar();
+  openJob();
+  followJob();
   for(;;){
     await new Promise(ok=>setTimeout(ok,JOB_POLL_MS));
     const s=await fetch(`${API}/job.raw?name=${encodeURIComponent(NAME)}`).then(x=>x.json()).catch(()=>null);
@@ -651,7 +643,7 @@ async function rodarRebuild(){
   }
 }
 
-async function executar(command, script, args) {
+async function runJob(command, script, args) {
   const p = new URLSearchParams({ name: NAME, command });
   if (script) p.set('script', script);
   if (args) p.set('args', args);
@@ -660,7 +652,7 @@ async function executar(command, script, args) {
     .then((x) => x.json()).catch(() => null);
 
   if (!r || !r.ok) {
-    const conhecido = {
+    const known = {
       app_running: 'app.job.err_running',
       job_running: 'app.job.err_busy',
       not_node: 'app.scripts.not_node',
@@ -673,19 +665,19 @@ async function executar(command, script, args) {
       sandbox_unavailable: 'app.job.err_sandbox',
       command_disabled: 'app.job.err_disabled',
     }[r && r.error];
-    toast('error', conhecido ? t(conhecido) : ((r && r.message) || t('errors.network')));
+    toast('error', known ? t(known) : ((r && r.message) || t('errors.network')));
     return;
   }
 
-  abrirJob();
-  acompanhar();
+  openJob();
+  followJob();
 }
 
-// Consulta o estado até o comando terminar. Enquanto roda, o log cresce na
-// tela; ao terminar, o desfecho fica visível sem depender de a página estar
-// aberta no momento certo.
+// Polls the state until the command ends. While it runs, the log grows on
+// screen; when it ends, the outcome stays visible without depending on the
+// page being open at the right moment.
 let pollTimer = null;
-async function acompanhar() {
+async function followJob() {
   clearTimeout(pollTimer);
   const r = await fetch(`${API}/job.raw?name=${encodeURIComponent(NAME)}`)
     .then((x) => x.json()).catch(() => null);
@@ -693,155 +685,153 @@ async function acompanhar() {
   const j = r && r.ok && r.job;
   if (!j) return;
 
-  const estado = { running: 'rodando', ok: 'ok', failed: 'erro',
-                   timeout: 'timeout', stopped: 'parado',
-                   interrupted: 'interrompido' }[j.status] || j.status;
+  const state = j.status;
 
-  jobAtivo = {
+  activeJob = {
     id: j.started_at || 0,
     cmd: j.command || '',
-    estado,
+    state,
     log: j.lines || [],
-    segundos: (j.finished_at || Math.floor(Date.now() / 1000)) - (j.started_at || 0),
-    // Sem progresso real: o npm não informa quanto falta, e uma barra que
-    // avança sozinha mentiria sobre o que está acontecendo.
-    progresso: estado === 'rodando' ? null : 100,
+    seconds: (j.finished_at || Math.floor(Date.now() / 1000)) - (j.started_at || 0),
+    // No real progress: npm does not say how much is left, and a bar advancing
+    // on its own would lie about what is happening.
+    progress: state === 'running' ? null : 100,
     fim: j.finished_at || null,
-    pulados: Array.isArray(j.skipped_builds) ? j.skipped_builds : [],
-    motivo: j.skipped_reason || null,
-    motivo_parada: j.reason || null,
+    skipped: Array.isArray(j.skipped_builds) ? j.skipped_builds : [],
+    reason: j.skipped_reason || null,
+    stop_reason: j.reason || null,
   };
 
-  const i = jobs.findIndex((x) => x.id === jobAtivo.id);
-  if (i >= 0) jobs[i] = jobAtivo; else jobs.unshift(jobAtivo);
+  const i = jobs.findIndex((x) => x.id === activeJob.id);
+  if (i >= 0) jobs[i] = activeJob; else jobs.unshift(activeJob);
 
-  pintarJob();
-  pintarPainel();
+  paintJob();
+  paintPanel();
 
-  if (estado === 'rodando') pollTimer = setTimeout(acompanhar, JOB_POLL_MS);
-  // Terminou: as dependências podem ter mudado.
+  if (state === 'running') pollTimer = setTimeout(followJob, JOB_POLL_MS);
+  // Finished: the dependencies may have changed.
   else loadDeps().then(loadStatus);
 }
 
-// Abre o diálogo do job sem disparar nada — usado ao iniciar e ao reabrir.
-function abrirJob() {
-  dialogoJob = slyAlert({
+// Opens the job dialog without triggering anything — used on start and reopen.
+function openJob() {
+  jobDialog = slyAlert({
     title: t('app.job.title'), html: '', okText: t('common.close'),
-    extra: jobAtivo ? acaoDoJob(jobAtivo) : undefined,
+    extra: activeJob ? jobAction(activeJob) : undefined,
   });
 }
 
-function voltarScripts() { openScripts(); }
-window.voltarScripts = voltarScripts;
+function backToRunDialog() { openScripts(); }
+window.backToRunDialog = backToRunDialog;
 
-// Abre um job do histórico. Se ainda roda, volta a acompanhar ao vivo; se
-// terminou, mostra o resultado como ele ficou.
-function verJob(id) {
+// Opens a job from the history. If it still runs, follows it live again; if
+// it finished, shows the result as it ended.
+function viewJob(id) {
   const j = jobs.find((x) => x.id === Number(id));
   if (!j) return;
-  jobAtivo = j;
-  abrirJob();
-  pintarJob();
-  // Ainda rodando: volta a acompanhar de onde está.
-  if (j.estado === 'rodando') acompanhar();
+  activeJob = j;
+  openJob();
+  paintJob();
+  // Still running: follow it from where it is.
+  if (j.state === 'running') followJob();
 }
-window.verJob = verJob;
+window.viewJob = viewJob;
 
-// Diálogo de scripts: dependências, comandos do npm e os scripts do package.
+// Run dialog: start arguments, then the runtime's group (npm or binary).
 async function openScripts() {
-  // O job segue correndo com o diálogo fechado — parar o relógio aqui faria a
-  // execução congelar ao trocar de tela, que é o oposto do que o recurso
-  // promete. Só o diálogo é solto.
-  jobAtivo = null;
-  dialogoJob = null;
-  pintarPainel();
+  // The job keeps running with the dialog closed — stopping the clock here
+  // would freeze the run when switching screens, the opposite of what the
+  // feature promises. Only the dialog is released.
+  activeJob = null;
+  jobDialog = null;
+  paintPanel();
 
-  if (!appAtual) await loadStatus();
+  if (!currentApp) await loadStatus();
   const r = await fetch(`${API}/scripts.raw?name=${encodeURIComponent(NAME)}`)
     .then(x => x.json()).catch(() => null);
 
-  const motivo = { no_package: 'app.scripts.no_package',
+  const reason = { no_package: 'app.scripts.no_package',
                    invalid_package: 'app.scripts.invalid_package' }[r && r.reason];
 
-  let corpo = argsSection((appAtual && appAtual.args) || []);
+  let body = argsSection((currentApp && currentApp.args) || []);
 
   // Each runtime adds its own group below the arguments: npm for Node, the
   // binary's own commands otherwise. Never mixed in one list.
-  if (!appAtual || appAtual.type !== 'node') {
-    corpo += binarySection(r);
-    slyAlert({ title: t('app.run.title'), html: corpo, okText: t('common.close') });
+  if (!currentApp || currentApp.type !== 'node') {
+    body += binarySection(r);
+    slyAlert({ title: t('app.run.title'), html: body, okText: t('common.close') });
     return;
   }
 
-  corpo += '<h4 class="run-section">' + esc(t('app.scripts.title')) + '</h4>';
+  body += '<h4 class="run-section">' + esc(t('app.scripts.title')) + '</h4>';
 
-  // Só o que o servidor libera. Binário anterior ao preset não devolve a
-  // política: vale o que ele sempre permitiu.
-  const liberados = (r && r.policy && Array.isArray(r.policy.commands))
+  // Only what the server allows. A binary older than the preset does not
+  // return the policy: what it always allowed applies.
+  const allowed = (r && r.policy && Array.isArray(r.policy.commands))
     ? r.policy.commands : ['install', 'update', 'ci', 'run'];
 
-  // Dependências: o estado decide a ação. Oferecer instalar e atualizar com
-  // tudo em ordem contradiz o próprio aviso — não há o que instalar.
+  // Dependencies: the state decides the action. Offering install and update
+  // with everything in order contradicts the notice itself — nothing to install.
   const dep = (r && r.ok && r.deps) || 'unknown';
   const CENARIO = {
-    ok:         { cor: 'deps-ok',       icone: 'fa-circle-check',        acoes: [] },
-    none:       { cor: 'deps-neutro',   icone: 'fa-circle-info',         acoes: [] },
-    missing:    { cor: 'deps-faltando', icone: 'fa-triangle-exclamation', acoes: ['install'] },
-    incomplete: { cor: 'deps-faltando', icone: 'fa-triangle-exclamation', acoes: ['install'] },
-    outdated:   { cor: 'deps-atencao',  icone: 'fa-arrow-rotate-right',  acoes: ['install', 'update'] },
-    unknown:    { cor: 'deps-neutro',   icone: 'fa-circle-info',         acoes: [] },
-  }[dep] || { cor: 'deps-neutro', icone: 'fa-circle-info', acoes: [] };
+    ok:         { tone: 'deps-ok',       icon: 'fa-circle-check',        actions: [] },
+    none:       { tone: 'deps-neutral',   icon: 'fa-circle-info',         actions: [] },
+    missing:    { tone: 'deps-missing', icon: 'fa-triangle-exclamation', actions: ['install'] },
+    incomplete: { tone: 'deps-missing', icon: 'fa-triangle-exclamation', actions: ['install'] },
+    outdated:   { tone: 'deps-warn',  icon: 'fa-arrow-rotate-right',  actions: ['install', 'update'] },
+    unknown:    { tone: 'deps-neutral',   icon: 'fa-circle-info',         actions: [] },
+  }[dep] || { tone: 'deps-neutral', icon: 'fa-circle-info', actions: [] };
 
   if (dep !== 'unknown') {
-    const rotuloAcao = { install: t('app.deps.install'), update: t('app.deps.update') };
-    const acoes = CENARIO.acoes.filter((a) => liberados.includes(a));
-    // Havia o que fazer, mas o servidor não libera: dizer por quê, em vez de
-    // deixar o aviso sem saída.
-    const bloqueado = CENARIO.acoes.length && !acoes.length
-      ? '<span class="deps-acoes text-half">' + esc(t('app.deps.disabled')) + '</span>' : '';
-    corpo += '<div class="deps-box ' + CENARIO.cor + '">' +
-        '<span class="deps-info"><i class="fa-solid ' + CENARIO.icone + '"></i>' +
-          '<span>' + esc(t('app.deps.' + dep)) + '</span></span>' + bloqueado +
-        (acoes.length
-          ? '<span class="deps-acoes">' + acoes.map((a, i) =>
+    const actionLabels = { install: t('app.deps.install'), update: t('app.deps.update') };
+    const actions = CENARIO.actions.filter((a) => allowed.includes(a));
+    // There was something to do, but the server does not allow it: say why,
+    // instead of leaving the notice with no way out.
+    const blocked = CENARIO.actions.length && !actions.length
+      ? '<span class="deps-actions text-half">' + esc(t('app.deps.disabled')) + '</span>' : '';
+    body += '<div class="deps-box ' + CENARIO.tone + '">' +
+        '<span class="deps-info"><i class="fa-solid ' + CENARIO.icon + '"></i>' +
+          '<span>' + esc(t('app.deps.' + dep)) + '</span></span>' + blocked +
+        (actions.length
+          ? '<span class="deps-actions">' + actions.map((a, i) =>
               '<button type="button" class="btn-xs ' + (i === 0 ? 'btn-primary' : 'btn-soft') +
-              '" onclick="rodarNpm(\'' + a + '\')">' + esc(rotuloAcao[a]) + '</button>').join('') +
+              '" onclick="runNpm(\'' + a + '\')">' + esc(actionLabels[a]) + '</button>').join('') +
             '</span>'
           : '') +
       '</div>';
   }
 
-  if (!liberados.includes('run')) {
-    corpo += '<p class="cfg-desc">' + esc(t('app.scripts.run_disabled')) + '</p>';
-    slyAlert({ title: t('app.run.title'), html: corpo, okText: t('common.close') });
+  if (!allowed.includes('run')) {
+    body += '<p class="cfg-desc">' + esc(t('app.scripts.run_disabled')) + '</p>';
+    slyAlert({ title: t('app.run.title'), html: body, okText: t('common.close') });
     return;
   }
 
-  corpo += '<div class="form-field"><label class="form-label" for="scripts-args">' +
+  body += '<div class="form-field"><label class="form-label" for="scripts-args">' +
     esc(t('app.scripts.args')) + '</label>' +
     '<input type="text" id="scripts-args" class="inline-input" placeholder="' +
     esc(t('app.scripts.args_ph')) + '"></div>';
 
-  if (motivo || !r || !r.ok || !r.scripts || !r.scripts.length) {
-    corpo += '<p class="cfg-desc">' + esc(t(motivo || 'app.scripts.empty')) + '</p>';
+  if (reason || !r || !r.ok || !r.scripts || !r.scripts.length) {
+    body += '<p class="cfg-desc">' + esc(t(reason || 'app.scripts.empty')) + '</p>';
   } else {
-    corpo += '<div class="scripts-list">' + r.scripts.map(n =>
+    body += '<div class="scripts-list">' + r.scripts.map(n =>
       '<div class="cfg-row"><span class="cfg-lbl">' + esc(n) + '</span>' +
       '<span class="cfg-val"><button type="button" class="btn-xs btn-soft" ' +
-      'onclick="rodarScript(\'' + esc(n) + '\')">' +
+      'onclick="runScript(\'' + esc(n) + '\')">' +
       '<i class="fa-solid fa-play"></i> ' + esc(t('app.scripts.run')) +
       '</button></span></div>').join('') + '</div>';
   }
 
-  slyAlert({ title: t('app.run.title'), html: corpo, okText: t('common.close') });
+  slyAlert({ title: t('app.run.title'), html: body, okText: t('common.close') });
 }
 window.openScripts = openScripts;
 
-function argsAtuais() {
+function scriptArgs() {
   const el = document.getElementById('scripts-args');
   return el ? el.value.trim() : '';
 }
-window.rodarNpm = (qual) => executar(qual, '', '');
+window.runNpm = (qual) => runJob(qual, '', '');
 
 // Binary group: commands declared in selynt.json, plus free arguments, one per
 // line. Both run the app's own entry file as a job, never another program.
@@ -852,7 +842,7 @@ function binarySection(r) {
     return h + '<p class="cfg-desc">' + esc(t('app.bin.disabled')) + '</p>';
   }
   if (r.reason === 'invalid_manifest') {
-    h += '<div class="deps-box deps-atencao"><span class="deps-info">' +
+    h += '<div class="deps-box deps-warn"><span class="deps-info">' +
       '<i class="fa-solid fa-triangle-exclamation"></i><span>' +
       esc(t('app.bin.invalid_manifest')) + ' ' + esc(r.detail || '') + '</span></span></div>';
   } else if (!r.commands || !r.commands.length) {
@@ -862,7 +852,7 @@ function binarySection(r) {
     h += '<div class="scripts-list">' + r.commands.map(n =>
       '<div class="cfg-row"><span class="cfg-lbl">' + esc(n) + '</span>' +
       '<span class="cfg-val"><button type="button" class="btn-xs btn-soft" ' +
-      'onclick="rodarBin(\'' + esc(n) + '\')">' +
+      'onclick="runBin(\'' + esc(n) + '\')">' +
       '<i class="fa-solid fa-play"></i> ' + esc(t('app.scripts.run')) +
       '</button></span></div>').join('') + '</div>';
   }
@@ -871,7 +861,7 @@ function binarySection(r) {
     '<textarea id="bin-args" class="inline-input" rows="2" spellcheck="false" ' +
     'autocapitalize="off" placeholder="' + esc(t('app.bin.free_ph')) + '"></textarea>' +
     '<div class="args-foot"><span class="args-hint">' + esc(t('app.bin.free_hint')) + '</span>' +
-    '<button type="button" class="btn-xs btn-primary" onclick="rodarBin(\'\')">' +
+    '<button type="button" class="btn-xs btn-primary" onclick="runBin(\'\')">' +
     '<i class="fa-solid fa-play"></i> ' + esc(t('app.scripts.run')) + '</button></div></div>';
 }
 
@@ -880,25 +870,23 @@ function binArgs() {
   if (!el) return [];
   return el.value.split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.trim() !== '');
 }
-window.rodarBin = (nome) => {
-  const extra = nome ? [] : binArgs();
-  executar('bin', nome, extra.length ? JSON.stringify(extra) : '');
+window.runBin = (scriptName) => {
+  const extra = scriptName ? [] : binArgs();
+  runJob('bin', scriptName, extra.length ? JSON.stringify(extra) : '');
 };
 
-// No protótipo, um script chamado `test` termina em erro de propósito: o
-// desfecho que mais importa avaliar é o que falha, não o que dá certo.
-window.rodarScript = (nome) => executar('run', nome, argsAtuais());
+window.runScript = (scriptName) => runJob('run', scriptName, scriptArgs());
 
-// ─── Painel lateral de execuções ───────────────────────────────────────────
+// ─── Jobs side panel ─────────────────────────────────────────────────────
 //
-// Fica no canto, sobre a página, sem escurecer o fundo: acompanhar uma execução
-// não deve impedir de usar o painel. Recolhido, é só um indicador; aberto,
-// lista o que roda e o que terminou há pouco.
+// Sits in the corner, over the page, without dimming the background:
+// following a run must not stop you from using the panel. Collapsed, it is
+// just an indicator; open, it lists what runs and what finished recently.
 //
-// Vive fora de `.selynt-panel`, como o modal, então o CSS dele é próprio.
-let painelAberto = false;
+// Lives outside `.selynt-panel`, like the modal, so it has its own CSS.
+let panelOpen = false;
 
-function elPainel() {
+function panelEl() {
   let el = document.getElementById('selynt-jobs');
   if (el) return el;
   el = document.createElement('div');
@@ -910,90 +898,91 @@ function elPainel() {
   return el;
 }
 
-// Limpa um job encerrado. O que ainda roda não sai da lista: some quando
-// termina e o usuário decidir.
-function limparJob(id) {
-  const i = jobs.findIndex((x) => x.id === Number(id) && x.estado !== 'rodando');
+// Clears a finished job. What still runs does not leave the list: it goes when
+// it ends and the user decides.
+function clearJob(id) {
+  const i = jobs.findIndex((x) => x.id === Number(id) && x.state !== 'running');
   if (i >= 0) jobs.splice(i, 1);
-  pintarPainel();
+  paintPanel();
 }
-window.limparJob = limparJob;
+window.clearJob = clearJob;
 
-function limparEncerrados() {
+function clearFinished() {
   for (let i = jobs.length - 1; i >= 0; i--) {
-    if (jobs[i].estado !== 'rodando') jobs.splice(i, 1);
+    if (jobs[i].state !== 'running') jobs.splice(i, 1);
   }
-  pintarPainel();
+  paintPanel();
 }
-window.limparEncerrados = limparEncerrados;
+window.clearFinished = clearFinished;
 
-function pintarPainel() {
-  const el = elPainel();
+function paintPanel() {
+  const el = panelEl();
 
-  // O painel é parte fixa da tela, não um alerta que surge do nada: fica no
-  // lugar mesmo sem nada a mostrar, para o usuário saber onde procurar.
-  el.classList.add('tem-jobs');
+  // The panel is a fixed part of the screen, not an alert popping out of
+  // nowhere: it stays in place even with nothing to show, so the user knows
+  // where to look.
+  el.classList.add('has-jobs');
 
-  const rodando = jobs.filter((j) => j.estado === 'rodando').length;
+  const running = jobs.filter((j) => j.state === 'running').length;
 
-  if (!painelAberto) {
-    // Recolhido: o indicador diz o que está acontecendo agora.
-    // Sem nada a relatar o texto não acrescenta, e vira só o ícone. Havendo
-    // execução ou histórico, o texto é a informação — fica.
-    const rotulo = rodando ? t('app.job.running_n', { n: String(rodando) })
+  if (!panelOpen) {
+    // Collapsed: the indicator says what is happening now. With nothing to
+    // report the text adds nothing and becomes just the icon. With a run or
+    // history, the text is the information — it stays.
+    const label = running ? t('app.job.running_n', { n: String(running) })
                  : jobs.length ? t('app.job.recent')
                  : '';
-    el.innerHTML = '<button type="button" class="jobs-tag' + (rotulo ? '' : ' jobs-vazio') +
-      '" onclick="alternarPainel()" title="' + esc(t('app.job.panel_title')) + '">' +
-      '<i class="fa-solid ' + (rodando ? 'fa-spinner fa-spin' : 'fa-list-check') + '"></i>' +
-      (rotulo ? '<span>' + esc(rotulo) + '</span>' : '') + '</button>';
+    el.innerHTML = '<button type="button" class="jobs-tag' + (label ? '' : ' jobs-empty') +
+      '" onclick="togglePanel()" title="' + esc(t('app.job.panel_title')) + '">' +
+      '<i class="fa-solid ' + (running ? 'fa-spinner fa-spin' : 'fa-list-check') + '"></i>' +
+      (label ? '<span>' + esc(label) + '</span>' : '') + '</button>';
     return;
   }
 
   el.innerHTML = '<div class="jobs-caixa">' +
       '<div class="jobs-topo">' +
         '<span>' + esc(t('app.job.panel_title')) + '</span>' +
-        '<span class="jobs-topo-acoes">' +
-          (jobs.some((j) => j.estado !== 'rodando')
-            ? '<button type="button" class="jobs-limpar-tudo" onclick="limparEncerrados()">' +
+        '<span class="jobs-head-actions">' +
+          (jobs.some((j) => j.state !== 'running')
+            ? '<button type="button" class="jobs-clear-all" onclick="clearFinished()">' +
               esc(t('app.job.clear_all')) + '</button>'
             : '') +
-          '<button type="button" class="jobs-fechar" onclick="alternarPainel()" aria-label="' +
+          '<button type="button" class="jobs-fechar" onclick="togglePanel()" aria-label="' +
             esc(t('common.close')) + '"><i class="fa-solid fa-chevron-down"></i></button>' +
         '</span>' +
       '</div>' +
       (jobs.length
         ? ''
         : '<p class="jobs-nada">' + esc(t('app.job.none')) + '</p>') +
-      '<div class="jobs-lista">' + jobs.map((j) => {
-        const cor = { ok: 'job-ok', erro: 'job-erro', parado: 'job-parado', rodando: '' }[j.estado];
+      '<div class="jobs-list">' + jobs.map((j) => {
+        const tone = { ok: 'job-ok', erro: 'job-error', parado: 'job-stopped', running: '' }[j.state];
         const ic = { ok: 'fa-circle-check', erro: 'fa-circle-xmark',
-                     parado: 'fa-ban', rodando: 'fa-spinner fa-spin' }[j.estado];
+                     parado: 'fa-ban', running: 'fa-spinner fa-spin' }[j.state];
         const rot = { ok: t('app.job.done'), erro: t('app.job.failed'),
-                      parado: t('app.job.stopped'), rodando: t('app.job.running') }[j.estado];
-        return '<div class="jobs-item" onclick="verJob(' + j.id + ')">' +
-            '<span class="jobs-item-topo">' +
-              '<span class="jobs-cmd"><i class="fa-solid ' + ic + ' ' + cor + '"></i> ' +
+                      parado: t('app.job.stopped'), running: t('app.job.running') }[j.state];
+        return '<div class="jobs-item" onclick="viewJob(' + j.id + ')">' +
+            '<span class="jobs-item-head">' +
+              '<span class="jobs-cmd"><i class="fa-solid ' + ic + ' ' + tone + '"></i> ' +
                 esc(j.cmd) + '</span>' +
-              '<span class="job-state ' + cor + '">' + esc(rot) + '</span>' +
-              (j.estado === 'rodando'
+              '<span class="job-state ' + tone + '">' + esc(rot) + '</span>' +
+              (j.state === 'running'
                 ? ''
-                : '<button type="button" class="jobs-limpar" title="' +
-                  esc(t('app.job.clear')) + '" onclick="event.stopPropagation();limparJob(' +
+                : '<button type="button" class="jobs-clear" title="' +
+                  esc(t('app.job.clear')) + '" onclick="event.stopPropagation();clearJob(' +
                   j.id + ')"><i class="fa-solid fa-xmark"></i></button>') +
             '</span>' +
-            (j.estado === 'rodando'
+            (j.state === 'running'
               ? '<span class="jobs-bar"><span class="jobs-bar-fill" style="width:' +
-                Math.min(100, Math.round(j.progresso)) + '%"></span></span>'
+                Math.min(100, Math.round(j.progress)) + '%"></span></span>'
               : '') +
           '</div>';
       }).join('') + '</div>' +
     '</div>';
 }
 
-function alternarPainel() { painelAberto = !painelAberto; pintarPainel(); }
-window.alternarPainel = alternarPainel;
+function togglePanel() { panelOpen = !panelOpen; paintPanel(); }
+window.togglePanel = togglePanel;
 
-// Desenha o painel já na carga: ele é parte da tela, não consequência de uma
-// execução.
-pintarPainel();
+// Draws the panel right on load: it is part of the screen, not a consequence
+// of a run.
+paintPanel();

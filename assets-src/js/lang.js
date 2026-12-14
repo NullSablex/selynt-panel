@@ -1,4 +1,4 @@
-// Seletor de idioma: o modal que o botão do cabeçalho abre.
+// Language picker: the modal the header button opens.
 
 import { t } from './i18n.min.js';
 import { getRoot } from './dom.min.js';

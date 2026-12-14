@@ -1,20 +1,20 @@
-// Configuração do servidor: runtimes disponíveis e o padrão de isolamento.
+// Server configuration: available runtimes, isolation default and policies.
 //
-// A página entrega os dados em `window.__SELYNT_CONFIG`; o resto vive aqui.
+// The page hands over the data in `window.__SELYNT_CONFIG`; the rest lives here.
 
 import { t } from './i18n.min.js';
 import { toast } from './notify.min.js';
 import { esc } from './ui.min.js';
 
-// O endpoint completo, como na página de configurações da conta: com só a
-// base, `${API}?action=` caía em `/api`, que o DirectAdmin responde com uma
-// página HTML — e versão, isolamento, runtimes e preset falhavam calados.
+// The full endpoint, as on the account settings page: with just the base,
+// `${API}?action=` landed on `/api`, which DirectAdmin answers with an HTML
+// page — and version, isolation, runtimes and preset failed silently.
 const { endpoint: API } = window.__SELYNT_CONFIG ?? {};
 let allowed=[];
 let detected=[];
-// Ambiente em exibição. Cada um tem sua própria natureza: Node oferece
-// versões que o admin escolhe; um binário roda o executável que o cliente
-// enviou, e portanto não tem nada a configurar aqui.
+// Runtime on display. Each has its own nature: Node offers versions the admin
+// chooses; a binary runs the executable the customer uploaded, so there is
+// nothing to configure here.
 let runtime='node';
 
 function switchRuntime(){
@@ -24,7 +24,7 @@ function switchRuntime(){
 }
 window.switchRuntime=switchRuntime;
 
-// Desenha o corpo do card conforme o ambiente selecionado.
+// Draws the card body for the selected runtime.
 function renderRuntime(){
   const body=document.getElementById('runtime-body');
   const actions=document.getElementById('runtime-actions');
@@ -108,7 +108,7 @@ window.copyCmd=copyCmd;
 window.detect=detect;
 window.renderRuntime=renderRuntime;
 window.save=save;
-// Desenha o card no ambiente padrão e já busca o que houver instalado.
+// Draws the card on the default runtime and fetches what is installed.
 renderRuntime();
 detect();
 fetch(API+'?action=version').then(r=>r.json()).then(r=>{
@@ -145,8 +145,8 @@ isoBtn.addEventListener('click',async()=>{
   toast('success',t('settings.isolation.saved'));
 });
 
-// Preset npm do servidor: quais comandos o painel oferece às contas e se a
-// instalação roda sem os scripts dos pacotes. Vale para o servidor inteiro.
+// The server's npm preset: which commands the panel offers accounts and whether
+// install runs without package scripts. Applies to the whole server.
 const NPM_COMMANDS=['install','update','ci','run'];
 const npmList=document.getElementById('npm-commands');
 const npmIgnore=document.getElementById('npm-ignore-scripts');

@@ -1,6 +1,6 @@
-// Preferências da conta: hoje só o isolamento entre aplicações.
+// Account preferences: for now only isolation between applications.
 //
-// A página entrega os dados em `window.__SELYNT_SETTINGS`; o resto vive aqui.
+// The page hands over the data in `window.__SELYNT_SETTINGS`; the rest lives here.
 
 import { t } from './i18n.min.js';
 import { toast } from './notify.min.js';

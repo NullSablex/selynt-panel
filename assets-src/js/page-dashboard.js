@@ -1,15 +1,15 @@
-// Painel inicial da conta: totais, uso de memória e as aplicações em destaque.
+// The account's home panel: totals, memory usage and the featured applications.
 //
-// A página entrega os dados em `window.__SELYNT_DASH`; o resto vive aqui.
+// The page hands over the data in `window.__SELYNT_DASH`; the rest lives here.
 
 import { t } from './i18n.min.js';
 import { cssId, esc, fmtBytes, statusBadge, uptime } from './ui.min.js';
 
 const { apiBase: API, base: BASE } = window.__SELYNT_DASH ?? {};
 
-/** Travessão para valor ausente, igual em toda a tabela. */
+/** Dash for a missing value, the same across the table. */
 const DASH = '—';
-// Ícone em caixa, igual aos cards: wrapper .app-icon + cor por runtime.
+// Boxed icon, like the cards: .app-icon wrapper + colour per runtime.
 function appIcon(ty){
   const map={node:['app-icon-node','fa-brands fa-node-js'],
              binary:['app-icon-binary','fa-solid fa-gears']};
@@ -17,7 +17,7 @@ function appIcon(ty){
   return`<div class="app-icon${cls?' '+cls:''}"><i class="${icon}"></i></div>`;
 }
 
-// Filtro por status. Persistido para sobreviver ao refresh de 15s e ao reload.
+// Status filter. Persisted to survive the 15s refresh and a reload.
 let statusFilter='all';
 try{
   const f=localStorage.getItem('selynt.dashFilter');
@@ -28,14 +28,14 @@ function applyFilter(list){
   return statusFilter==='all'?list:list.filter(a=>a.status===statusFilter);
 }
 
-// Só remonta quando algo muda, para a tabela não piscar a cada refresh.
-// O filtro entra na assinatura: trocar de aba precisa redesenhar.
+// Only rebuilds when something changes, so the table does not flicker on every
+// refresh. The filter is part of the signature: switching tabs must redraw.
 let lastSig=null;
 function signature(a){return statusFilter+':'+a.map(x=>[x.name,x.status,x.host].join('|')).join('~');}
 
 function topApps(apps){
-  // Em execução primeiro, depois mais recentes: ordenar só por data escondia
-  // um app ativo assim que cinco mais novos eram criados.
+  // Running first, then most recent: sorting only by date hid an active app as
+  // soon as five newer ones were created.
   return applyFilter(apps).sort((a,b)=>{
     const ra=a.status==='RUNNING'?1:0, rb=b.status==='RUNNING'?1:0;
     return rb-ra || (b.created_at||0)-(a.created_at||0);
@@ -82,7 +82,7 @@ function renderRecent(apps){
     }).join('')+`</tbody></table></div>`;
 }
 
-// CPU é contador acumulado: a taxa vem do delta entre dois refreshes.
+// CPU is a cumulative counter: the rate comes from the delta between two refreshes.
 const rowPrev={};
 async function updateRowStats(rows){
   await Promise.all(rows.filter(a=>a.status==='RUNNING').map(async a=>{
@@ -118,8 +118,9 @@ async function load(){
   renderRecent(apps);
   updateRowStats(topApps(apps));
 }
-// Os cards são o filtro: clicar em "Online" mostra só as online, e clicar de
-// novo volta para todas. Não há controle separado — o card já diz o que faz.
+// The cards are the filter: clicking "Online" shows only the online ones, and
+// clicking again goes back to all. There is no separate control — the card
+// already says what it does.
 function markFilterCards(){
   document.querySelectorAll('.stat-card.is-filter').forEach(c=>{
     c.classList.toggle('is-active',c.dataset.status===statusFilter);
@@ -127,7 +128,7 @@ function markFilterCards(){
 }
 
 function setFilter(status){
-  // Clicar no card já ativo desmarca, voltando para "todas".
+  // Clicking the already active card deselects it, going back to "all".
   statusFilter=(statusFilter===status&&status!=='all')?'all':status;
   try{localStorage.setItem('selynt.dashFilter',statusFilter);}catch(err){}
   markFilterCards();

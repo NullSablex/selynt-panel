@@ -1,6 +1,6 @@
-// Listagem de aplicações da conta: filtros, paginação e ações em cada card.
+// The account's application list: filters, pagination and each card's actions.
 //
-// A página entrega os dados em `window.__SELYNT_APPS`; o resto vive aqui.
+// The page hands over the data in `window.__SELYNT_APPS`; the rest lives here.
 
 import { t } from './i18n.min.js';
 import { toast, confirm as slyConfirm } from './notify.min.js';
@@ -41,20 +41,17 @@ async function action(name,act){
 }
 window.action=action;
 
-// ─── Métricas de recursos ───────────────────────────────────────────────
-// O card é reescrito a cada refresh, então a grade de métricas é montada junto
 
-// ─── Métricas de recursos ───────────────────────────────────────────────
-// O card é reescrito a cada refresh, então a grade de métricas é montada junto
-// com ele (rótulos e travessões estáveis) e só os *valores* são atualizados
-// depois — caso contrário CPU e memória piscariam a cada 15s.
+// ─── Resource metrics ───────────────────────────────────────────────────
+// The card is rewritten on every refresh, so the metrics grid is built along
+// with it (stable labels and dashes) and only the *values* are updated
+// afterwards — otherwise CPU and memory would flicker every 15s.
 const statsPrev={};
 const DASH='—';
 
 function barClass(pct){return pct>=90?' is-crit':pct>=70?' is-warn':'';}
 
-// id seguro para getElementById a partir do nome do app
-// Esqueleto: rótulos fixos + valores em travessão, preenchidos por updateStats.
+// Skeleton: fixed labels + dashed values, filled in by updateStats.
 function metricsSkeleton(name){
   const id=cssId(name);
   const cell=(k,icon,label)=>
@@ -86,7 +83,7 @@ function cpuRate(name,usec,quota){
   return{value:pct,ofQuota:quota?Math.min(100,pct/quota*100):null};
 }
 
-// Atualiza os valores no lugar. Apps parados ficam com travessão e sem barra.
+// Updates the values in place. Stopped apps keep the dash and no bar.
 async function updateStats(apps){
   await Promise.all(apps.map(async a=>{
     const id=cssId(a.name);
@@ -112,16 +109,13 @@ async function updateStats(apps){
   }));
 }
 
-// Reescrever o HTML a cada refresh fazia o card inteiro piscar. Só remontamos
-// quando algo estrutural muda (app criado, removido ou que mudou de estado);
-// caso contrário apenas os valores são atualizados no lugar.
-// ─── Paginação ──────────────────────────────────────────────────────────
-// Client-side: a lista de apps de um usuário é pequena e já vem inteira numa
-// requisição; paginar no servidor só adicionaria idas e voltas.
+// ─── Pagination ─────────────────────────────────────────────────────────
+// Client-side: one user's app list is small and comes whole in one request;
+// paginating on the server would only add round trips.
 const PER_PAGE=9;
 let page=1, allApps=[];
 
-// Janela deslizante em torno da página atual, com elipse quando há salto.
+// Sliding window around the current page, with an ellipsis on a jump.
 function pageWindow(cur,total){
   if(total<=7)return Array.from({length:total},(_,i)=>i+1);
   const out=[1];
@@ -155,18 +149,21 @@ function renderPager(total){
   info.textContent=t('page.showing',{from:first,to:last,total:total});
 }
 
-// Delegação: os botões são recriados a cada render.
+// Delegation: the buttons are recreated on every render.
 document.addEventListener('click',e=>{
   const b=e.target.closest('#sly-pager .page-btn');
   if(!b||b.disabled)return;
   const target=parseInt(b.dataset.page,10);
   if(!target||target===page)return;
   page=target;
-  lastSig=null;            // força remontar a grade na nova página
+  lastSig=null;            // forces the grid to rebuild on the new page
   renderApps(allApps);
   document.getElementById('sly-list').scrollIntoView({behavior:'smooth',block:'nearest'});
 });
 
+// Rewriting the HTML on every refresh made the whole card flicker. It is only
+// rebuilt when something structural changes (an app created, removed or that
+// changed state); otherwise only the values are updated in place.
 let lastSig=null;
 function appsSignature(apps){
   return apps.map(a=>[a.name,a.host,a.type,a.status].join('|')).join('~');
@@ -176,7 +173,7 @@ function renderApps(apps){
   const el=document.getElementById('sly-list');
   allApps=apps;
   const pages=Math.max(1,Math.ceil(apps.length/PER_PAGE));
-  if(page>pages)page=pages;          // a página some quando apps são removidos
+  if(page>pages)page=pages;          // the page goes away when apps are removed
   const slice=apps.slice((page-1)*PER_PAGE,page*PER_PAGE);
   const sig=page+':'+appsSignature(slice);
   if(sig===lastSig&&el.children.length){updateStats(slice);return;}
