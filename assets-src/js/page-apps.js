@@ -4,7 +4,7 @@
 
 import { t } from './i18n.min.js';
 import { toast, confirm as slyConfirm } from './notify.min.js';
-import { cssId, esc, fmtBytes, statusBadge } from './ui.min.js';
+import { cssId, esc, fmtBytes, removeApp, statusBadge } from './ui.min.js';
 
 const { apiBase: API } = window.__SELYNT_APPS ?? {};
 const BASE='/CMD_PLUGINS/selynt_panel';
@@ -16,6 +16,11 @@ function iconFor(type){
 }
 
 async function action(name,act){
+  if(act==='remove'){
+    await removeApp(API,name);
+    load();
+    return;
+  }
   const actionLabel=t('apps.action.'+act);
   const actionDone=t('apps.action.'+act+'_done');
   const ok=await slyConfirm({
@@ -26,15 +31,6 @@ async function action(name,act){
   });
   if(!ok)return;
   const p=new URLSearchParams({name,action:act});
-  if(act==='remove'){
-    const del=await slyConfirm({
-      title:t('apps.confirm.delete_title'),
-      text:t('apps.confirm.delete_text'),
-      okText:t('apps.confirm.delete_yes'),
-      cancelText:t('apps.confirm.delete_no')
-    });
-    if(del)p.set('delete_dir','1');
-  }
   const r=await fetch(`${API}/action.raw?${p}`,{method:'POST'}).then(r=>r.json()).catch(()=>({ok:false}));
   if(r.ok){
     toast('success',t('apps.confirm.success',{action_done:actionDone}));

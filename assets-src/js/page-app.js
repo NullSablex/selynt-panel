@@ -5,7 +5,7 @@
 
 import { t } from './i18n.min.js';
 import { toast, confirm as slyConfirm, alert as slyAlert } from './notify.min.js';
-import { esc, failureOf, fmtMB, statusBadge, typeLabel, tsUnsupported, uptime } from './ui.min.js';
+import { esc, failureOf, fmtMB, removeApp, statusBadge, typeLabel, tsUnsupported, uptime } from './ui.min.js';
 
 const { name: NAME, apiBase: API } = window.__SELYNT_APP ?? {};
 
@@ -485,27 +485,8 @@ async function changeNodeVersion(){
 window.changeNodeVersion=changeNodeVersion;
 
 async function doRemove(){
-  const ok=await slyConfirm({
-    title:t('apps.confirm.title',{action:t('apps.action.remove')}),
-    text:t('apps.confirm.text',{action_lower:t('apps.action.remove').toLowerCase(),name:NAME}),
-    okText:t('apps.action.remove'),
-    cancelText:t('common.cancel')
-  });
-  if(!ok)return;
-  const d=await slyConfirm({
-    title:t('apps.confirm.delete_title'),
-    text:t('apps.confirm.delete_text'),
-    okText:t('apps.confirm.delete_yes'),
-    cancelText:t('apps.confirm.delete_no')
-  });
-  const p=new URLSearchParams({name:NAME,action:'remove'});
-  if(d)p.set('delete_dir','1');
-  const r=await fetch(`${API}/action.raw?${p}`,{method:'POST'}).then(r=>r.json()).catch(()=>({ok:false}));
-  if(r.ok){
-    toast('success',t('apps.confirm.success',{action_done:t('apps.action.remove_done')}));
+  if(await removeApp(API,NAME)){
     setTimeout(()=>{window.location.href='/CMD_PLUGINS/selynt_panel/apps';},1200);
-  } else {
-    toast('error',r.message||r.error||t('errors.action_failed'));
   }
 }
 window.doRemove=doRemove;

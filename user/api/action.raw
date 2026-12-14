@@ -15,7 +15,11 @@ if (!in_array($action, ['start','stop','restart','remove','set-node-version','se
     selynt_json(['ok' => false, 'error' => 'invalid_action', 'message' => selynt_t('errors.invalid_action')]); exit(0);
 }
 $args = [$action, $name];
-if ($action === 'remove' && !empty($input['delete_dir'])) $args[] = '--delete-dir';
+if ($action === 'remove' && !empty($input['delete_dir'])) {
+    $args[] = '--delete-dir';
+    // Only after the user confirmed that other apps in the same directory go too.
+    if (!empty($input['confirm_shared'])) $args[] = '--confirm-shared';
+}
 if ($action === 'set-node-version') {
     $nv = trim((string)($input['node_version'] ?? ''));
     if ($nv === '') {
