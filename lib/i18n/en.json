@@ -222,7 +222,7 @@
   "errors.invalid_memory_max": "Invalid memory limit.",
   "app.mem.custom": "Custom…",
   "app.mem.too_small": "The minimum limit is 16 MB.",
-  "app.log.stopped": "The application is stopped — logs appear while it runs.",
+  "app.log.stopped": "The app is stopped and its last run left no output.",
   "app.mem.usage": "{used} of {total} in use",
   "errors.generic": "The operation could not be completed.",
   "apps.action.start_done": "started",
@@ -422,5 +422,12 @@
   "apps.confirm.shared_title": "Other apps use this directory",
   "apps.confirm.shared_text": "The directory is shared: {detail}. Deleting it removes those apps as well, with all their files. Continue anyway?",
   "apps.confirm.shared_yes": "Delete all",
-  "dash.offline_hint": "Check whether they were stopped on purpose."
+  "dash.offline_hint": "Check whether they were stopped on purpose.",
+  "app.console.placeholder": "Command for the app's console",
+  "app.console.send": "Send",
+  "app.console.err_stopped": "The app is not running.",
+  "app.console.err_unavailable": "Console unavailable: restart the app to enable it.",
+  "app.console.err_busy": "The app is not reading its console; try again.",
+  "app.console.err_line": "Send a single line of at most 1024 bytes.",
+  "app.log.last_run": "— App stopped: output from its last run —"
 }

@@ -222,7 +222,7 @@
   "errors.invalid_memory_max": "Limite de memória inválido.",
   "app.mem.custom": "Personalizado…",
   "app.mem.too_small": "O limite mínimo é 16 MB.",
-  "app.log.stopped": "A aplicação está parada — os logs aparecem enquanto ela roda.",
+  "app.log.stopped": "A aplicação está parada e não há saída da última execução.",
   "app.mem.usage": "{used} de {total} em uso",
   "errors.generic": "Não foi possível concluir a operação.",
   "apps.action.start_done": "iniciada",
@@ -422,5 +422,12 @@
   "apps.confirm.shared_title": "Outros apps usam esta pasta",
   "apps.confirm.shared_text": "A pasta é compartilhada: {detail}. Apagá-la remove também esses apps, com todos os arquivos. Continuar mesmo assim?",
   "apps.confirm.shared_yes": "Apagar todos",
-  "dash.offline_hint": "Verifique se estão paradas por opção."
+  "dash.offline_hint": "Verifique se estão paradas por opção.",
+  "app.console.placeholder": "Comando para o console da aplicação",
+  "app.console.send": "Enviar",
+  "app.console.err_stopped": "A aplicação não está rodando.",
+  "app.console.err_unavailable": "Console indisponível: reinicie a aplicação para ativá-lo.",
+  "app.console.err_busy": "A aplicação não está lendo o console; tente de novo.",
+  "app.console.err_line": "Envie uma linha só, de até 1024 bytes.",
+  "app.log.last_run": "— Aplicação parada: saída da última execução —"
 }

@@ -74,6 +74,12 @@ selynt_page_open('user', 'apps');
           <div class="logs-card-body">
             <div id="pane-out" class="log-pane active"><pre class="log-code" id="log-out">—</pre></div>
             <div id="pane-err" class="log-pane"><pre class="log-code" id="log-err">—</pre></div>
+            <form class="console-form" onsubmit="sendConsole(event)">
+              <i class="fa-solid fa-terminal"></i>
+              <input type="text" id="console-input" class="inline-input" maxlength="1024" autocomplete="off"
+                     placeholder="<?= selynt_t_html('app.console.placeholder') ?>">
+              <button type="submit" class="btn-xs btn-primary"><?= selynt_t_html('app.console.send') ?></button>
+            </form>
           </div>
         </div>
       </div>

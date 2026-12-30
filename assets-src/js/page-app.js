@@ -496,12 +496,33 @@ async function loadLog(tg){
   const box=document.getElementById('log-'+tg);
   const r=await fetch(`${API}/logs.raw?name=${encodeURIComponent(NAME)}&type=${tg}&lines=100`).then(r=>r.json()).catch(()=>null);
   if(!r)return;
-  // No lines can mean "stopped" (no live output) or "running and quiet".
-  const empty=appRunning?t('app.log.empty'):t('app.log.stopped');
-  box.textContent=r.ok?(r.lines||[]).join('\n')||empty:t('app.log.error',{msg:r.message||r.error||''});
+  if(!r.ok){box.textContent=t('app.log.error',{msg:r.message||r.error||''});return;}
+  // A stopped app keeps its last run's output: that is where the reason it
+  // stopped is, so it is shown, labelled as past.
+  const text=(r.lines||[]).join('\n');
+  const running=r.running??appRunning;
+  if(running)box.textContent=text||t('app.log.empty');
+  else box.textContent=text?t('app.log.last_run')+'\n\n'+text:t('app.log.stopped');
   box.scrollTop=box.scrollHeight;
 }
 window.loadLog=loadLog;
+
+// The console: one line to the app's standard input. What it accepts is up to
+// the app; its answer shows up in the log.
+const CONSOLE_ERRORS={app_not_running:'app.console.err_stopped',console_unavailable:'app.console.err_unavailable',console_busy:'app.console.err_busy',invalid_line:'app.console.err_line'};
+async function sendConsole(ev){
+  ev.preventDefault();
+  const input=document.getElementById('console-input');
+  const line=input.value;
+  const p=new URLSearchParams({name:NAME,line});
+  const r=await fetch(`${API}/console.raw?${p}`,{method:'POST'}).then(x=>x.json()).catch(()=>null);
+  if(!r){toast('error',t('errors.network'));return;}
+  if(!r.ok){const k=CONSOLE_ERRORS[r.error];toast('error',k?t(k):(r.message||r.error||t('errors.generic')));return;}
+  input.value='';
+  tab('out');
+  setTimeout(()=>loadLog('out'),700);
+}
+window.sendConsole=sendConsole;
 
 // Limits come before the first draw; afterwards they follow the same cycle.
 Promise.all([loadStats(),loadDeps()]).then(loadStatus);
