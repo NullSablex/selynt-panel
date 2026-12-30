@@ -496,12 +496,33 @@ async function loadLog(tg){
   const box=document.getElementById('log-'+tg);
   const r=await fetch(`${API}/logs.raw?name=${encodeURIComponent(NAME)}&type=${tg}&lines=100`).then(r=>r.json()).catch(()=>null);
   if(!r)return;
-  // No lines can mean "stopped" (no live output) or "running and quiet".
-  const empty=appRunning?t('app.log.empty'):t('app.log.stopped');
-  box.textContent=r.ok?(r.lines||[]).join('\n')||empty:t('app.log.error',{msg:r.message||r.error||''});
+  if(!r.ok){box.textContent=t('app.log.error',{msg:r.message||r.error||''});return;}
+  // A stopped app keeps its last run's output: that is where the reason it
+  // stopped is, so it is shown, labelled as past.
+  const text=(r.lines||[]).join('\n');
+  const running=r.running??appRunning;
+  if(running)box.textContent=text||t('app.log.empty');
+  else box.textContent=text?t('app.log.last_run')+'\n\n'+text:t('app.log.stopped');
   box.scrollTop=box.scrollHeight;
 }
 window.loadLog=loadLog;
+
+// The console: one line to the app's standard input. What it accepts is up to
+// the app; its answer shows up in the log.
+const CONSOLE_ERRORS={app_not_running:'app.console.err_stopped',console_unavailable:'app.console.err_unavailable',console_busy:'app.console.err_busy',invalid_line:'app.console.err_line'};
+async function sendConsole(ev){
+  ev.preventDefault();
+  const input=document.getElementById('console-input');
+  const line=input.value;
+  const p=new URLSearchParams({name:NAME,line});
+  const r=await fetch(`${API}/console.raw?${p}`,{method:'POST'}).then(x=>x.json()).catch(()=>null);
+  if(!r){toast('error',t('errors.network'));return;}
+  if(!r.ok){const k=CONSOLE_ERRORS[r.error];toast('error',k?t(k):(r.message||r.error||t('errors.generic')));return;}
+  input.value='';
+  tab('out');
+  setTimeout(()=>loadLog('out'),700);
+}
+window.sendConsole=sendConsole;
 
 // Limits come before the first draw; afterwards they follow the same cycle.
 Promise.all([loadStats(),loadDeps()]).then(loadStatus);
@@ -509,7 +530,7 @@ setInterval(()=>loadStats().then(loadStatus),8000);
 loadLog('out');
 setInterval(()=>loadLog(activeTab),5000);
 
-// An application's jobs (npm and binary commands). The command runs on the
+// An application's npm jobs. The command runs on the
 // server, detached from the request: closing the page does not interrupt it,
 // and reopening finds its state again.
 const JOB_POLL_MS = 2000;
@@ -658,10 +679,6 @@ async function runJob(command, script, args) {
       not_node: 'app.scripts.not_node',
       invalid_script: 'app.job.err_script',
       invalid_arguments: 'app.job.err_args',
-      not_binary: 'app.bin.not_binary',
-      unknown_command: 'app.bin.unknown',
-      invalid_manifest: 'app.bin.invalid_manifest',
-      missing_arguments: 'app.bin.missing_args',
       sandbox_unavailable: 'app.job.err_sandbox',
       command_disabled: 'app.job.err_disabled',
     }[r && r.error];
@@ -737,7 +754,7 @@ function viewJob(id) {
 }
 window.viewJob = viewJob;
 
-// Run dialog: start arguments, then the runtime's group (npm or binary).
+// Run dialog: start arguments, then npm for a Node app.
 async function openScripts() {
   // The job keeps running with the dialog closed — stopping the clock here
   // would freeze the run when switching screens, the opposite of what the
@@ -747,21 +764,20 @@ async function openScripts() {
   paintPanel();
 
   if (!currentApp) await loadStatus();
+  let body = argsSection((currentApp && currentApp.args) || []);
+
+  // A binary has only its start arguments here; while it runs, it takes
+  // commands through the console under the log.
+  if (!currentApp || currentApp.type !== 'node') {
+    slyAlert({ title: t('app.run.title'), html: body, okText: t('common.close') });
+    return;
+  }
+
   const r = await fetch(`${API}/scripts.raw?name=${encodeURIComponent(NAME)}`)
     .then(x => x.json()).catch(() => null);
 
   const reason = { no_package: 'app.scripts.no_package',
                    invalid_package: 'app.scripts.invalid_package' }[r && r.reason];
-
-  let body = argsSection((currentApp && currentApp.args) || []);
-
-  // Each runtime adds its own group below the arguments: npm for Node, the
-  // binary's own commands otherwise. Never mixed in one list.
-  if (!currentApp || currentApp.type !== 'node') {
-    body += binarySection(r);
-    slyAlert({ title: t('app.run.title'), html: body, okText: t('common.close') });
-    return;
-  }
 
   body += '<h4 class="run-section">' + esc(t('app.scripts.title')) + '</h4>';
 
@@ -832,48 +848,6 @@ function scriptArgs() {
   return el ? el.value.trim() : '';
 }
 window.runNpm = (qual) => runJob(qual, '', '');
-
-// Binary group: commands declared in selynt.json, plus free arguments, one per
-// line. Both run the app's own entry file as a job, never another program.
-function binarySection(r) {
-  let h = '<h4 class="run-section">' + esc(t('app.bin.title')) + '</h4>';
-  if (!r || !r.ok) return h + '<p class="cfg-desc">' + esc((r && r.message) || t('errors.network')) + '</p>';
-  if (!(r.binary_policy && r.binary_policy.enabled)) {
-    return h + '<p class="cfg-desc">' + esc(t('app.bin.disabled')) + '</p>';
-  }
-  if (r.reason === 'invalid_manifest') {
-    h += '<div class="deps-box deps-warn"><span class="deps-info">' +
-      '<i class="fa-solid fa-triangle-exclamation"></i><span>' +
-      esc(t('app.bin.invalid_manifest')) + ' ' + esc(r.detail || '') + '</span></span></div>';
-  } else if (!r.commands || !r.commands.length) {
-    h += '<p class="cfg-desc">' + esc(t('app.bin.none')) + '</p>' +
-      '<pre class="bin-example">{ "commands": { "migrate": ["migrate", "--yes"] } }</pre>';
-  } else {
-    h += '<div class="scripts-list">' + r.commands.map(n =>
-      '<div class="cfg-row"><span class="cfg-lbl">' + esc(n) + '</span>' +
-      '<span class="cfg-val"><button type="button" class="btn-xs btn-soft" ' +
-      'onclick="runBin(\'' + esc(n) + '\')">' +
-      '<i class="fa-solid fa-play"></i> ' + esc(t('app.scripts.run')) +
-      '</button></span></div>').join('') + '</div>';
-  }
-  return h + '<div class="form-field bin-free">' +
-    '<label class="form-label" for="bin-args">' + esc(t('app.bin.free')) + '</label>' +
-    '<textarea id="bin-args" class="inline-input" rows="2" spellcheck="false" ' +
-    'autocapitalize="off" placeholder="' + esc(t('app.bin.free_ph')) + '"></textarea>' +
-    '<div class="args-foot"><span class="args-hint">' + esc(t('app.bin.free_hint')) + '</span>' +
-    '<button type="button" class="btn-xs btn-primary" onclick="runBin(\'\')">' +
-    '<i class="fa-solid fa-play"></i> ' + esc(t('app.scripts.run')) + '</button></div></div>';
-}
-
-function binArgs() {
-  const el = document.getElementById('bin-args');
-  if (!el) return [];
-  return el.value.split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.trim() !== '');
-}
-window.runBin = (scriptName) => {
-  const extra = scriptName ? [] : binArgs();
-  runJob('bin', scriptName, extra.length ? JSON.stringify(extra) : '');
-};
 
 window.runScript = (scriptName) => runJob('run', scriptName, scriptArgs());
 

@@ -1,0 +1,27 @@
+#!/usr/local/bin/php -n
+<?php
+declare(strict_types=1);
+
+require_once dirname(__DIR__, 2) . '/lib/common.php';
+
+// Query string only: DirectAdmin's CGI does not hand the POST body to PHP.
+$qs = [];
+parse_str((string)getenv('QUERY_STRING'), $qs);
+
+if (selynt_method() !== 'POST') {
+    selynt_json(['ok' => false, 'error' => 'method_not_allowed', 'message' => selynt_t('errors.generic')]);
+    exit(0);
+}
+$name = trim((string)($qs['name'] ?? ''));
+$line = (string)($qs['line'] ?? '');
+if ($name === '') {
+    selynt_json(['ok' => false, 'error' => 'missing_name', 'message' => selynt_t('errors.missing_name')]);
+    exit(0);
+}
+// What the line means is the app's business; only what cannot be one line is
+// refused here, and the binary checks the same again.
+if (strlen($line) > 1024 || strpbrk($line, "\r\n\0") !== false) {
+    selynt_json(['ok' => false, 'error' => 'invalid_line', 'message' => selynt_t('app.console.err_line')]);
+    exit(0);
+}
+selynt_json(selynt_run(['console', $name, '--', $line]));

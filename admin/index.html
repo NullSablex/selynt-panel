@@ -2,49 +2,12 @@
 <?php
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/lib/common.php';
+require_once dirname(__DIR__) . '/lib/layout.php';
 $bin_ok = is_executable(SELYNT_BIN);
-$pluginBase = '/CMD_PLUGINS_ADMIN/selynt_panel';
-$v = SELYNT_VERSION;
+$pluginBase = selynt_base('admin');
+
+selynt_page_open('admin', '');
 ?>
-
-<link rel="stylesheet" href="<?= $pluginBase ?>/images/assets/css/panel.min.css?v=<?= $v ?>">
-
-<?= selynt_theme_boot_tag() ?>
-
-<div class="selynt-panel">
-  <div class="app-shell">
-    <header class="app-header">
-      <div class="header-left">
-        <img src="<?= $pluginBase ?>/images/assets/img/logo.svg" class="brand-mini" alt="Selynt Panel">
-
-        <nav class="main-nav">
-          <a href="<?= $pluginBase ?>" class="active"><?= selynt_t_html('nav.overview') ?></a>
-          <a href="<?= $pluginBase ?>/config"><?= selynt_t_html('nav.settings') ?></a>
-          <a href="<?= $pluginBase ?>/diagnostic"><?= selynt_t_html('nav.diagnostic') ?></a>
-          <a href="<?= $pluginBase ?>/help"><?= selynt_t_html('nav.help') ?></a>
-        </nav>
-      </div>
-
-      <div class="header-right">
-        <button type="button" class="lang-button" id="sly-lang-btn" aria-label="<?= selynt_t_html('locale.label') ?>">
-          <i class="fa-solid fa-globe"></i>
-          <span class="lang-button-label"><?= htmlspecialchars(selynt_i18n_active_name(), ENT_QUOTES, 'UTF-8') ?></span>
-        </button>
-
-        <button type="button" class="theme-toggle" id="sly-theme-btn" aria-label="<?= selynt_t_html('theme.toggle') ?>">
-          <i class="fa-solid fa-moon icon-moon"></i>
-          <i class="fa-solid fa-sun icon-sun"></i>
-        </button>
-
-        <a href="/" class="lang-button" title="<?= selynt_t_html('nav.back_da') ?>">
-          <i class="fa-solid fa-arrow-left-long"></i>
-          <span class="lang-button-label"><?= selynt_t_html('nav.back_da') ?></span>
-        </a>
-      </div>
-    </header>
-
-    <main class="app-main">
 <?php if (!$bin_ok): ?>
       <div class="alert-error">
         <?= selynt_t_html('alert.binary_missing_admin') ?>
@@ -115,26 +78,8 @@ $v = SELYNT_VERSION;
         <div class="page-info" id="sly-pageinfo" hidden></div>
       </section>
 <?php endif; ?>
-    </main>
-  </div>
-</div>
-
-<?php if ($bin_ok): ?>
-<?= selynt_i18n_script_tag() ?>
-<script src="<?= $pluginBase ?>/images/assets/js/fontawesome.min.js?v=<?= $v ?>"></script>
-<script src="<?= $pluginBase ?>/images/assets/js/solid.min.js?v=<?= $v ?>"></script>
-<script src="<?= $pluginBase ?>/images/assets/js/brands.min.js?v=<?= $v ?>"></script>
-<script type="module" src="<?= $pluginBase ?>/images/assets/js/theme.min.js?v=<?= $v ?>"></script>
-<script type="module" src="<?= $pluginBase ?>/images/assets/js/viewport.min.js?v=<?= $v ?>"></script>
-<script type="module">
-// Header selector: changes this account's language, not the server default.
-import { langModal } from '<?= $pluginBase ?>/images/assets/js/lang.min.js?v=<?= $v ?>';
-langModal({ apiBase: '<?= $pluginBase ?>/api', endpoint: 'locale.raw' });
-</script>
-<script>
-  window.__SELYNT_ADMIN = {
-    apiBase: '<?= $pluginBase ?>/api',
-  };
-</script>
-<script type="module" src="<?= $pluginBase ?>/images/assets/js/page-admin.min.js?v=<?= $v ?>"></script>
-<?php endif; ?>
+<?php
+selynt_page_close('admin');
+if ($bin_ok) {
+    selynt_page_module('admin', 'page-admin', '__SELYNT_ADMIN', ['apiBase' => "$pluginBase/api"]);
+}

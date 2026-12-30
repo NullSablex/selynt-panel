@@ -633,29 +633,6 @@ Base palette (default dark theme)
     font-weight: 600;
 }
 
-/* The free-arguments box of the binary group: same look as the start
-   arguments, and an example of selynt.json when nothing is declared. */
-.selynt-modal-text #bin-args {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    resize: vertical;
-    white-space: pre;
-    overflow-x: auto;
-}
-
-.selynt-modal-text .bin-free {
-    margin-top: 12px;
-}
-
-.selynt-modal-text .bin-example {
-    margin: 6px 0 4px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    background-color: rgba(148, 163, 184, 0.08);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.74rem;
-    white-space: pre-wrap;
-}
-
 /* Many scripts must not push the dialog past the screen. */
 .selynt-modal-text .scripts-list {
     max-height: 46vh;
@@ -3015,4 +2992,17 @@ table.apps-table {
     font-size: 0.78rem;
     color: var(--color-text-muted);
     word-break: break-all;
+}
+
+/* The console: one line to the app's stdin, under its log. */
+.console-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.console-form .inline-input {
+    flex: 1;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
